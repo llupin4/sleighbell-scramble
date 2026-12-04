@@ -7,6 +7,21 @@ in code — there are no asset files.
 Built with the Pi coding-agent harness driven by
 `unsloth/Qwen4-35B-A3B-GGUF` (UD-Q4_K_XL, two-shard GGUF) on llama-server.
 
+### Model performance (llama-server log, this session's run)
+
+| Metric | Throughput |
+| --- | ---: |
+| Typical decode (median of 132 requests) | ~133 tok/s |
+| Peak decode (~1,100 output tokens at ~37K context) | ~202 tok/s |
+| Decode near 97K context | ~73-80 tok/s |
+| Large-batch prefill (15.8K / 33K / 35.4K tokens) | ~3,281 / 5,751 / 4,268 tok/s |
+| Fastest prefill (32,973 tokens in 5.73 s) | ~5,751 tok/s |
+
+Cache-hit follow-ups prefill in ~0.1-0.3 s; their reported tok/s looks low
+only because the batches are tiny. Wall-clock session time (~47 min for the
+whole game) includes tool execution and test runs, so it is not a generation
+throughput figure.
+
 ## Run it
 
 ```sh
