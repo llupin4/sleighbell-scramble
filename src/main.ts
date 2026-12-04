@@ -67,9 +67,13 @@ class Game {
       if (this.sim && this.sim.phase !== 'finished') this.setPaused(true);
     };
     this.input.onAnyKey = () => this.audio.unlock();
+    // Clicking menu buttons is also a user gesture for audio.
+    window.addEventListener('pointerdown', () => this.audio.unlock());
     window.addEventListener('resize', () => this.renderer.resize());
     this.ui.show('title');
     requestAnimationFrame(this.loop);
+    // Test hook: lets headless playtest scripts drive and inspect the race.
+    (window as unknown as { __sleighbell?: Game }).__sleighbell = this;
   }
 
   // ---- screen flow -------------------------------------------------------
@@ -83,7 +87,11 @@ class Game {
   private back(): void {
     const prev = this.backStack.pop() ?? 'title';
     this.screen = prev;
-    this.ui.show(prev);
+    if (prev === 'deal') {
+      this.ui.showDeal(this.deal, this.dealPhase, this.picked);
+    } else {
+      this.ui.show(prev);
+    }
   }
 
   private toMenu(): void {

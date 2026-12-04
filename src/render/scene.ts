@@ -83,45 +83,44 @@ function drawTree(ctx: CanvasRenderingContext2D, t: Tree): void {
   ctx.fillRect(x - 1.5, y - size - 1, 3, 2);
 }
 
-function edgePath(ctx: CanvasRenderingContext2D, track: Track, side: 1 | -1): void {
+/** The centerline as one closed path. */
+function centerPath(ctx: CanvasRenderingContext2D, track: Track): void {
   const s = track.samples;
   ctx.beginPath();
   for (let i = 0; i < s.length; i++) {
     const p = s[i];
-    const x = p.x + p.nx * HALF_W * side;
-    const y = p.y + p.ny * HALF_W * side;
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  }
-  ctx.closePath();
-}
-
-function ribbonPath(ctx: CanvasRenderingContext2D, track: Track, side: 1 | -1): void {
-  const s = track.samples;
-  ctx.beginPath();
-  for (let i = 0; i < s.length; i++) {
-    const p = s[i];
-    const x = p.x + p.nx * (HALF_W + 2) * side;
-    const y = p.y + p.ny * (HALF_W + 2) * side;
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
+    if (i === 0) ctx.moveTo(p.x, p.y);
+    else ctx.lineTo(p.x, p.y);
   }
   ctx.closePath();
 }
 
 function drawTrack(ctx: CanvasRenderingContext2D, track: Track): void {
-  // Snow bank shoulder, then the groomed ribbon.
-  ribbonPath(ctx, track, 1);
-  ctx.fillStyle = '#f0f3fb';
-  ctx.fill();
-  edgePath(ctx, track, 1);
-  ctx.fillStyle = PALETTE.track;
-  ctx.fill();
+  // Stroked bands, not offset loops: inward offsets cusp at tight corners,
+  // a thick round-join stroke of the centerline cannot self-intersect.
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
 
-  ctx.strokeStyle = PALETTE.trackEdge;
-  ctx.lineWidth = 2;
-  edgePath(ctx, track, 1);
+  // Snow bank shoulder around the whole ribbon.
+  centerPath(ctx, track);
+  ctx.strokeStyle = '#eef1fa';
+  ctx.lineWidth = 2 * (HALF_W + BANK + 2);
   ctx.stroke();
+
+  // Edge colour slightly wider than the ribbon, so 1.5px shows on each side.
+  centerPath(ctx, track);
+  ctx.strokeStyle = PALETTE.trackEdge;
+  ctx.lineWidth = 2 * HALF_W + 3;
+  ctx.stroke();
+
+  // The groomed ribbon.
+  centerPath(ctx, track);
+  ctx.strokeStyle = PALETTE.track;
+  ctx.lineWidth = 2 * HALF_W;
+  ctx.stroke();
+
+  ctx.lineJoin = 'miter';
+  ctx.lineCap = 'butt';
 
   // Centreline grooves.
   ctx.strokeStyle = PALETTE.groove;
@@ -377,8 +376,12 @@ export function buildScene(track: Track): HTMLCanvasElement {
     ctx.fillRect(Math.floor(rng() * VIEW_W), HUD_H + Math.floor(rng() * (VIEW_H - HUD_H)), 1, 1);
   }
 
-  drawPond(ctx, track);
+  // The pond is drawn over the track: the infield is too shallow for the
+  // pond to sit inside the loop without clipping, but the pond never reaches
+  // the groomed ribbon, so ice over the bank shoulder reads as the millpond
+  // lapping at the course edge.
   drawTrack(ctx, track);
+  drawPond(ctx, track);
   drawBoostStrip(ctx, track);
   drawGates(ctx, track);
   drawStartLine(ctx, track);

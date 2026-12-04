@@ -111,6 +111,11 @@ export interface RaceResult {
   slot: number;
 }
 
+/** Pure scoring rule: 1,000 per completed lap plus the place bonus. */
+export function pointsFor(laps: number, place: number): number {
+  return SCORE.perLap * laps + SCORE.placeBonus[place - 1];
+}
+
 export class Sim {
   readonly track: Track;
   readonly mode: Mode;
@@ -216,7 +221,7 @@ export class Sim {
         racerId: r.id,
         place: r.place,
         laps: r.laps,
-        points: SCORE.perLap * r.laps + SCORE.placeBonus[r.place - 1],
+        points: pointsFor(r.laps, r.place),
         character: r.character,
         isHuman: r.isHuman,
         slot: r.slot,

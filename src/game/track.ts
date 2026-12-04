@@ -195,8 +195,9 @@ export class Track {
     let best = -1;
     let bestD = Infinity;
     const scan = (from: number, count: number) => {
+      const start = ((from % m) + m) % m;
       for (let k = 0; k < count; k++) {
-        const i = (from + k) % m;
+        const i = (start + k) % m;
         const p = this.samples[i];
         const d = (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y);
         if (d < bestD) {
