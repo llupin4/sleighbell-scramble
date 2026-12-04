@@ -1,5 +1,16 @@
 # Sleighbell Scramble
 
+```
+            *
+           /|\
+          / | \
+         /__|__\
+        (_______)
+         /\_/\
+        ( o.o )
+         > ^ <
+```
+
 A two-minute, six-sled sledding race around Clocktower Common's frozen millpond.
 Canvas 2D racing under HTML menus; every sprite, sound and surface is generated
 in code — there are no asset files.
