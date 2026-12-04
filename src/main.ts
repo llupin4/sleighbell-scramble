@@ -1,0 +1,276 @@
+// Sleighbell Scramble — entry point and game state machine.
+// The simulation steps at a fixed rate; rendering runs on requestAnimationFrame.
+
+import './style.css';
+import { Sim, NO_INPUT, type RacerConfig, type StepInput } from './game/sim';
+import { Track } from './game/track';
+import { SIM } from './game/constants';
+import { InputManager } from './input';
+import { AudioBus } from './audio';
+import { Renderer } from './render/renderer';
+import { Ui, type Screen } from './ui';
+import { dealCards, shuffle, ROSTER, type Character } from './game/roster';
+import { newRaceId, saveScore, browserStore } from './game/scores';
+
+const track = new Track();
+const canvas = document.getElementById('screen') as HTMLCanvasElement;
+const uiRoot = document.getElementById('ui') as HTMLElement;
+const toastEl = document.getElementById('toast') as HTMLElement;
+
+class Game {
+  private mode: 'solo' | 'coop' = 'solo';
+  private screen: Screen = 'title';
+  private backStack: Screen[] = [];
+
+  private sim: Sim | null = null;
+  /** The chosen lineup, kept stable for Race Again. */
+  private lineup: RacerConfig[] = [];
+  private raceId = '';
+
+  private deal: Character[] = [];
+  private dealPhase: 'p1' | 'p2' = 'p1';
+  private picked: string[] = [];
+
+  private paused = false;
+  /** Seconds since the midnight bell, for the banner and results delay. */
+  private sinceBell: number | null = null;
+  private resultsShown = false;
+
+  private input = new InputManager();
+  private audio = new AudioBus();
+  private renderer: Renderer;
+  private ui: Ui;
+  private lastT = -1;
+  private acc = 0;
+
+  constructor() {
+    this.renderer = new Renderer(canvas, track);
+    this.ui = new Ui(uiRoot, toastEl, {
+      onNewGame: () => this.open('mode'),
+      onMode: (m) => {
+        this.mode = m;
+        this.startDeal();
+      },
+      onDealPick: (id) => this.dealPick(id),
+      onStart: () => this.startRace(),
+      onRematch: () => this.startRace(),
+      onMenu: () => this.toMenu(),
+      onResume: () => this.setPaused(false),
+      onQuitToMenu: () => this.toMenu(),
+      onBack: () => this.back(),
+      onOpenScores: () => this.open('scores'),
+      onOpenAbout: () => this.open('about'),
+    });
+    this.input.attach();
+    this.input.onBlur = () => {
+      // Losing focus clears input (done by InputManager) and pauses the race.
+      if (this.sim && this.sim.phase !== 'finished') this.setPaused(true);
+    };
+    this.input.onAnyKey = () => this.audio.unlock();
+    window.addEventListener('resize', () => this.renderer.resize());
+    this.ui.show('title');
+    requestAnimationFrame(this.loop);
+  }
+
+  // ---- screen flow -------------------------------------------------------
+
+  private open(screen: Screen): void {
+    this.backStack.push(this.screen);
+    this.screen = screen;
+    this.ui.show(screen);
+  }
+
+  private back(): void {
+    const prev = this.backStack.pop() ?? 'title';
+    this.screen = prev;
+    this.ui.show(prev);
+  }
+
+  private toMenu(): void {
+    this.sim = null;
+    this.paused = false;
+    this.sinceBell = null;
+    this.backStack = [];
+    this.screen = 'title';
+    this.ui.show('title');
+  }
+
+  private startDeal(): void {
+    // The deal is fixed here so it stays stable during selection.
+    this.deal = dealCards();
+    this.dealPhase = 'p1';
+    this.picked = [];
+    this.screen = 'deal';
+    this.ui.showDeal(this.deal, 'p1', []);
+  }
+
+  private dealPick(id: string): void {
+    this.picked.push(id);
+    if (this.mode === 'coop' && this.dealPhase === 'p1') {
+      this.dealPhase = 'p2';
+      this.ui.showDeal(this.deal, 'p2', this.picked);
+      return;
+    }
+    this.buildLineup();
+    this.open('controls');
+  }
+
+  private buildLineup(): void {
+    const configs: RacerConfig[] = [
+      { character: this.picked[0], isHuman: true, slot: 0 },
+    ];
+    if (this.mode === 'coop') {
+      configs.push({ character: this.picked[1], isHuman: true, slot: 1 });
+    }
+    // Remaining grid slots come from the unused roster.
+    const unused = shuffle(
+      ROSTER.filter((c) => !this.picked.includes(c.id)),
+      Math.random,
+    );
+    for (const c of unused) configs.push({ character: c.id, isHuman: false, slot: -1 });
+    this.lineup = configs;
+  }
+
+  private startRace(): void {
+    this.raceId = newRaceId();
+    this.sim = new Sim(track, this.lineup);
+    this.paused = false;
+    this.sinceBell = null;
+    this.resultsShown = false;
+    this.acc = 0;
+    this.lastT = -1;
+    this.screen = 'none';
+    this.ui.show('none');
+  }
+
+  private setPaused(p: boolean): void {
+    if (!this.sim || this.sim.phase === 'finished') return;
+    if (this.paused === p) return;
+    this.paused = p;
+    this.ui.show(p ? 'paused' : 'none');
+  }
+
+  // ---- race loop ---------------------------------------------------------
+
+  private loop = (tMs: number): void => {
+    requestAnimationFrame(this.loop);
+    const now = tMs / 1000;
+    if (this.lastT < 0) this.lastT = now;
+    let dt = now - this.lastT;
+    this.lastT = now;
+    // Cap catch-up after stalls (tab-out, GC pause).
+    if (dt > SIM.maxCatchUpSteps * SIM.dt) dt = SIM.maxCatchUpSteps * SIM.dt;
+
+    const sim = this.sim;
+
+    // Escape toggles pause whenever a live race exists.
+    if (this.input.pauseRequested) {
+      this.input.pauseRequested = false;
+      if (sim && sim.phase !== 'finished') this.setPaused(!this.paused);
+    }
+
+    if (sim && !this.paused) {
+      this.acc += dt;
+      const { p1, p2 } = this.input.poll();
+      const solo = this.mode === 'solo' && !sim.racers.some((r) => r.isHuman && r.slot === 1);
+      let steps = 0;
+      while (this.acc >= SIM.dt && steps < SIM.maxCatchUpSteps) {
+        const fresh = steps === 0; // a press is consumed exactly once
+        sim.step(this.buildInputs(sim, p1, p2, solo, fresh));
+        this.acc -= SIM.dt;
+        steps++;
+      }
+      if (steps > 0) this.input.consumePresses();
+      this.handleEvents(sim);
+
+      if (this.sinceBell !== null) {
+        this.sinceBell += dt;
+        if (this.sinceBell > 2.4 && !this.resultsShown) {
+          this.resultsShown = true;
+          this.screen = 'results';
+          this.ui.showResults(sim.results);
+        }
+      }
+    } else {
+      // Never let presses pile up while paused or on menus.
+      this.input.consumePresses();
+    }
+
+    if (sim) this.renderer.draw(sim, { now, sinceBell: this.sinceBell });
+  };
+
+  private buildInputs(
+    sim: Sim,
+    p1: { steer: number; brake: boolean; boost: boolean; item: boolean },
+    p2: { steer: number; brake: boolean; boost: boolean; item: boolean },
+    solo: boolean,
+    fresh: boolean,
+  ): StepInput[] {
+    return sim.racers.map((r) => {
+      if (!r.isHuman) return NO_INPUT;
+      // In Solo either control set drives P1.
+      const src = solo
+        ? {
+            steer: p1.steer !== 0 ? p1.steer : p2.steer,
+            brake: p1.brake || p2.brake,
+            boost: p1.boost || p2.boost,
+            item: p1.item || p2.item,
+          }
+        : r.slot === 0 ? p1 : p2;
+      return {
+        steer: src.steer,
+        brake: src.brake,
+        boost: fresh && src.boost,
+        item: fresh && src.item,
+      };
+    });
+  }
+
+  private handleEvents(sim: Sim): void {
+    for (const ev of sim.events) {
+      switch (ev.type) {
+        case 'countdown': this.audio.countdown(ev.n); break;
+        case 'gun': this.audio.gun(); break;
+        case 'candy': this.audio.candy(); break;
+        case 'present': this.audio.present(); break;
+        case 'boost': this.audio.boost(); break;
+        case 'puffDrop': this.audio.puffDrop(); break;
+        case 'shieldUp': this.audio.shieldUp(); break;
+        case 'puffHit': this.audio.puffHit(ev.blocked); break;
+        case 'lap': this.audio.lap(); break;
+        case 'bell':
+          this.audio.bell();
+          this.sinceBell = 0;
+          this.saveScores(sim);
+          break;
+        default: break;
+      }
+    }
+    sim.events.length = 0;
+  }
+
+  private saveScores(sim: Sim): void {
+    const store = browserStore();
+    for (const res of sim.results) {
+      if (!res.isHuman) continue;
+      const ok = saveScore(store, {
+        id: `${this.raceId}:${res.slot}`,
+        raceId: this.raceId,
+        date: Date.now(),
+        points: res.points,
+        character: res.character,
+        slot: res.slot,
+        mode: sim.mode,
+        laps: res.laps,
+        place: res.place,
+      });
+      if (!ok) {
+        // Saving failed: keep the score in memory for this session and tell
+        // the player briefly.
+        this.ui.toast('Score could not be saved — it is kept for this session only.');
+      }
+    }
+  }
+}
+
+new Game();

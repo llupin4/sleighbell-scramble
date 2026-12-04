@@ -1,0 +1,456 @@
+// Fixed-step race simulation. No DOM access here: movement, timed effects,
+// gates, standings, items and the race clock all live in this module so lap
+// validation and scoring can be tested headlessly.
+
+import { Track, segmentsCross, HALF_W, BANK } from './track';
+import {
+  SIM, RACE, SLED, BOOST, CANDY, PRESENT, PUFF, SHIELD, BOT, SCORE,
+} from './constants';
+
+export type Phase = 'countdown' | 'racing' | 'finished';
+export type ItemKind = 'puff' | 'shield';
+export type Mode = 'solo' | 'coop';
+
+export interface RacerConfig {
+  character: string;
+  isHuman: boolean;
+  /** 0 or 1 for humans, -1 for bots. */
+  slot: number;
+}
+
+export interface StepInput {
+  steer: number; // -1 left, 0, +1 right
+  brake: boolean;
+  /** Fresh press only; the simulation consumes it exactly once. */
+  boost: boolean;
+  /** Fresh press only. */
+  item: boolean;
+}
+
+export const NO_INPUT: StepInput = { steer: 0, brake: false, boost: false, item: false };
+
+export interface Racer {
+  id: number;
+  gridOrder: number;
+  character: string;
+  isHuman: boolean;
+  slot: number;
+
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  heading: number;
+  hintIndex: number;
+
+  laps: number;
+  /** Number of sector gates cleared this lap (0..3). */
+  sectorsDone: number;
+  /** Arc length of the last checkpoint crossed (start line initially). */
+  lastGateS: number;
+  /** Current signed distance along the current sector. */
+  sectorDist: number;
+
+  candy: number;
+  item: ItemKind | null;
+  /** Race-time when the held item became usable by bots. */
+  itemReadyAt: number;
+
+  boostUntil: number;
+  slowUntil: number;
+  shieldUntil: number;
+  stuckTime: number;
+
+  // Bot personality.
+  laneBase: number;
+  lanePhase: number;
+  speedMult: number;
+
+  /** Computed each step. */
+  place: number;
+  /** Progress key used for ranking; see rankKey(). */
+  rank: number;
+}
+
+export interface Puff {
+  x: number;
+  y: number;
+  owner: number;
+  bornAt: number;
+}
+
+export interface SpotState {
+  kind: 'candy' | 'present';
+  x: number;
+  y: number;
+  /** Race time when it respawns; -1 while available. */
+  respawnAt: number;
+}
+
+export type SimEvent =
+  | { type: 'countdown'; n: number }
+  | { type: 'gun' }
+  | { type: 'candy'; racer: number }
+  | { type: 'present'; racer: number; item: ItemKind }
+  | { type: 'presentFull'; racer: number }
+  | { type: 'boost'; racer: number; source: 'strip' | 'candy' }
+  | { type: 'puffDrop'; racer: number }
+  | { type: 'shieldUp'; racer: number }
+  | { type: 'puffHit'; racer: number; blocked: boolean }
+  | { type: 'lap'; racer: number; laps: number }
+  | { type: 'recover'; racer: number }
+  | { type: 'bell' };
+
+export interface RaceResult {
+  racerId: number;
+  place: number;
+  laps: number;
+  points: number;
+  character: string;
+  isHuman: boolean;
+  slot: number;
+}
+
+export class Sim {
+  readonly track: Track;
+  readonly mode: Mode;
+  racers: Racer[] = [];
+  puffs: Puff[] = [];
+  spots: SpotState[] = [];
+  events: SimEvent[] = [];
+  phase: Phase = 'countdown';
+  /** Race clock counts down from RACE.duration; only runs while racing. */
+  timeLeft = RACE.duration;
+  /** Elapsed race time, used for effect timestamps. */
+  time = 0;
+  countdownLeft = RACE.countdown;
+  results: RaceResult[] = [];
+
+  private rng: () => number;
+  private lastCountdownBeep = -1;
+
+  constructor(track: Track, configs: RacerConfig[], rng: () => number = Math.random) {
+    this.track = track;
+    this.mode = configs.filter((c) => c.isHuman).length > 1 ? 'coop' : 'solo';
+    this.rng = rng;
+    this.setupGrid(configs);
+    for (const c of track.candySpots) this.spots.push({ kind: 'candy', x: c.x, y: c.y, respawnAt: -1 });
+    for (const p of track.presentSpots) this.spots.push({ kind: 'present', x: p.x, y: p.y, respawnAt: -1 });
+  }
+
+  private setupGrid(configs: RacerConfig[]) {
+    // Two columns of three, staged just behind the finish line so the grid
+    // release crossing earns nothing (no sector gates cleared yet).
+    const L = this.track.length;
+    configs.forEach((cfg, i) => {
+      const row = Math.floor(i / 2);
+      const col = i % 2;
+      const s = L - 16 - row * 18;
+      const lat = col === 0 ? -9 : 9;
+      const sm = this.track.sampleAt(s);
+      const racer: Racer = {
+        id: i,
+        gridOrder: i,
+        character: cfg.character,
+        isHuman: cfg.isHuman,
+        slot: cfg.slot,
+        x: sm.x + sm.nx * lat,
+        y: sm.y + sm.ny * lat,
+        vx: 0,
+        vy: 0,
+        heading: Math.atan2(sm.ty, sm.tx),
+        hintIndex: -1,
+        laps: 0,
+        sectorsDone: 0,
+        lastGateS: s,
+        sectorDist: 0,
+        candy: 0,
+        item: null,
+        itemReadyAt: 0,
+        boostUntil: -1,
+        slowUntil: -1,
+        shieldUntil: -1,
+        stuckTime: 0,
+        laneBase: (this.rng() - 0.5) * 14,
+        lanePhase: this.rng() * Math.PI * 2,
+        speedMult: 1 - BOT.speedSpread / 2 + this.rng() * BOT.speedSpread,
+        place: i + 1,
+        rank: 0,
+      };
+      this.racers.push(racer);
+    });
+    this.updateStandings();
+  }
+
+  /** Advance the simulation by one fixed step. */
+  step(inputs: StepInput[]): void {
+    if (this.phase === 'finished') return;
+
+    if (this.phase === 'countdown') {
+      this.countdownLeft -= SIM.dt;
+      const n = Math.ceil(this.countdownLeft);
+      if (n !== this.lastCountdownBeep && n > 0) {
+        this.lastCountdownBeep = n;
+        this.events.push({ type: 'countdown', n });
+      }
+      if (this.countdownLeft <= 0) {
+        this.phase = 'racing';
+        this.events.push({ type: 'gun' });
+      }
+      return;
+    }
+
+    this.time += SIM.dt;
+    this.timeLeft -= SIM.dt;
+
+    this.racers.forEach((r, i) => this.stepRacer(r, inputs[i] ?? NO_INPUT));
+    this.stepSpots();
+    this.stepPuffs();
+    this.updateStandings();
+
+    if (this.timeLeft <= 0) {
+      this.timeLeft = 0;
+      this.phase = 'finished';
+      this.events.push({ type: 'bell' });
+      this.results = this.racers.map((r) => ({
+        racerId: r.id,
+        place: r.place,
+        laps: r.laps,
+        points: SCORE.perLap * r.laps + SCORE.placeBonus[r.place - 1],
+        character: r.character,
+        isHuman: r.isHuman,
+        slot: r.slot,
+      }));
+    }
+  }
+
+  private stepRacer(r: Racer, input: StepInput): void {
+    const t = this.track;
+
+    // --- Bot control produces the same StepInput shape as humans. ---
+    if (!r.isHuman) {
+      input = this.botInput(r);
+    } else if (this.phase !== 'racing') {
+      input = NO_INPUT;
+    }
+
+    // Steering. Braking tightens turns; velocity lags the heading via grip.
+    const braking = input.brake;
+    const turnRate = SLED.turn * (braking ? SLED.brakeTurnMult : 1);
+    r.heading += input.steer * turnRate * SIM.dt;
+
+    // Surface: deep snow off the groomed course, banks push back.
+    const proj = t.project(r.x, r.y, r.hintIndex);
+    r.hintIndex = proj.index;
+    r.sectorDist = t.delta(r.lastGateS, proj.s);
+    const absLat = Math.abs(proj.lat);
+    const inSnow = absLat > HALF_W;
+
+    // Target speed from all active effects.
+    let target = SLED.topSpeed * r.speedMult;
+    if (this.time < r.boostUntil) target *= BOOST.mult;
+    if (braking) target *= SLED.brakeSpeedMult;
+    if (inSnow) target *= SLED.snowMult;
+    if (this.time < r.slowUntil) target *= PUFF.slowMult;
+
+    // Velocity follows the target along the heading.
+    const desX = Math.cos(r.heading) * target;
+    const desY = Math.sin(r.heading) * target;
+    const k = 1 - Math.exp(-SLED.grip * SIM.dt);
+    r.vx += (desX - r.vx) * k;
+    r.vy += (desY - r.vy) * k;
+
+    // Bank spring: the outer banks guide a wayward sled home.
+    if (absLat > HALF_W + BANK) {
+      const sm = t.sampleAt(proj.s);
+      const toward = -Math.sign(proj.lat);
+      r.vx += sm.nx * toward * SLED.bankPush * SIM.dt;
+      r.vy += sm.ny * toward * SLED.bankPush * SIM.dt;
+      // Hard wall beyond the bank.
+      const wall = HALF_W + BANK + SLED.bankExtra;
+      if (absLat > wall) {
+        const over = absLat - wall;
+        r.x -= sm.nx * Math.sign(proj.lat) * over;
+        r.y -= sm.ny * Math.sign(proj.lat) * over;
+        r.vx *= 0.6;
+        r.vy *= 0.6;
+      }
+    }
+
+    const px = r.x;
+    const py = r.y;
+    r.x += r.vx * SIM.dt;
+    r.y += r.vy * SIM.dt;
+
+    this.checkGates(r, px, py);
+    this.checkStrip(r);
+    this.checkSpots(r);
+
+    // Fresh presses: each press is consumed exactly once.
+    if (input.boost && r.candy >= CANDY.cost) {
+      r.candy -= CANDY.cost;
+      r.boostUntil = this.time + BOOST.duration;
+      this.events.push({ type: 'boost', racer: r.id, source: 'candy' });
+    }
+    if (input.item && r.item) {
+      this.useItem(r);
+    }
+
+    // Stuck detection and recovery.
+    const speed = Math.hypot(r.vx, r.vy);
+    if (speed < SLED.stuckSpeed) {
+      r.stuckTime += SIM.dt;
+      if (r.stuckTime > SLED.stuckTime) this.recover(r);
+    } else {
+      r.stuckTime = 0;
+    }
+  }
+
+  private checkGates(r: Racer, px: number, py: number): void {
+    const gates = this.track.gates;
+    // Next required gate: sector gates 1..3 in order, then the finish (0).
+    const gi = r.sectorsDone < 3 ? r.sectorsDone + 1 : 0;
+    const g = gates[gi];
+    if (!segmentsCross(px, py, r.x, r.y, g.a.x, g.a.y, g.b.x, g.b.y)) return;
+    // Only forward crossings count; reversing over a line earns nothing.
+    const dot = r.vx * g.tx + r.vy * g.ty;
+    if (dot <= 0) return;
+
+    if (gi === 0) {
+      // Finish crossing. Legal only with every sector gate cleared.
+      r.laps += 1;
+      r.sectorsDone = 0;
+      r.lastGateS = 0;
+      this.events.push({ type: 'lap', racer: r.id, laps: r.laps });
+    } else {
+      r.sectorsDone += 1;
+      r.lastGateS = g.s;
+    }
+  }
+
+  private checkStrip(r: Racer): void {
+    const proj = this.track.project(r.x, r.y, r.hintIndex);
+    const { s0, s1, lat } = this.track.boostStrip;
+    const L = this.track.length;
+    // Wrap-safe containment inside [s0, s1].
+    const d0 = ((proj.s - s0) % L + L) % L;
+    const span = ((s1 - s0) % L + L) % L;
+    if (d0 <= span && Math.abs(proj.lat - lat) < 13) {
+      // Overlap refreshes the burst duration.
+      r.boostUntil = this.time + BOOST.duration;
+    }
+  }
+
+  private checkSpots(r: Racer): void {
+    for (const spot of this.spots) {
+      if (spot.respawnAt >= 0) continue;
+      const d = Math.hypot(r.x - spot.x, r.y - spot.y);
+      if (d > 13) continue;
+      if (spot.kind === 'candy') {
+        if (r.candy >= CANDY.cap) continue; // capped: the disc stays put
+        r.candy += 1;
+        spot.respawnAt = this.time + CANDY.respawn;
+        this.events.push({ type: 'candy', racer: r.id });
+      } else {
+        if (r.item) continue; // full slot leaves the present available
+        const item: ItemKind = this.rng() < 0.5 ? 'puff' : 'shield';
+        r.item = item;
+        r.itemReadyAt = this.time + BOT.itemDelay[0] + this.rng() * (BOT.itemDelay[1] - BOT.itemDelay[0]);
+        spot.respawnAt = this.time + PRESENT.respawn;
+        this.events.push({ type: 'present', racer: r.id, item });
+      }
+    }
+  }
+
+  private useItem(r: Racer): void {
+    if (r.item === 'puff') {
+      this.puffs.push({
+        x: r.x - Math.cos(r.heading) * PUFF.behind,
+        y: r.y - Math.sin(r.heading) * PUFF.behind,
+        owner: r.id,
+        bornAt: this.time,
+      });
+      this.events.push({ type: 'puffDrop', racer: r.id });
+    } else {
+      r.shieldUntil = this.time + SHIELD.duration;
+      this.events.push({ type: 'shieldUp', racer: r.id });
+    }
+    r.item = null;
+  }
+
+  private stepSpots(): void {
+    for (const spot of this.spots) {
+      if (spot.respawnAt >= 0 && this.time >= spot.respawnAt) spot.respawnAt = -1;
+    }
+  }
+
+  private stepPuffs(): void {
+    this.puffs = this.puffs.filter((p) => {
+      if (this.time - p.bornAt > PUFF.life) return false;
+      for (const r of this.racers) {
+        if (r.id === p.owner) continue;
+        if (Math.hypot(r.x - p.x, r.y - p.y) > PUFF.radius) continue;
+        // First rival through it takes the hit. A shield blocks one puff.
+        if (this.time < r.shieldUntil) {
+          r.shieldUntil = 0;
+          this.events.push({ type: 'puffHit', racer: r.id, blocked: true });
+        } else {
+          r.slowUntil = this.time + PUFF.slowTime;
+          this.events.push({ type: 'puffHit', racer: r.id, blocked: false });
+        }
+        return false; // consumed
+      }
+      return true;
+    });
+  }
+
+  private recover(r: Racer): void {
+    // Return to the last valid gate without awarding progress.
+    const sm = this.track.sampleAt(r.lastGateS);
+    r.x = sm.x;
+    r.y = sm.y;
+    r.heading = Math.atan2(sm.ty, sm.tx);
+    r.vx = 0;
+    r.vy = 0;
+    r.stuckTime = 0;
+    r.hintIndex = -1;
+    this.events.push({ type: 'recover', racer: r.id });
+  }
+
+  /** Lap, sector and sector-distance ranking; exact ties break on grid order. */
+  private rankKey(r: Racer): number {
+    // Combine into one sortable number: laps dominate, then sectors, then
+    // distance along the current sector. Distances are small relative to the
+    // lap length so this ordering is exact for six racers.
+    return r.laps * 1e9 + r.sectorsDone * 1e6 + r.sectorDist * 1e3;
+  }
+
+  private updateStandings(): void {
+    for (const r of this.racers) r.rank = this.rankKey(r);
+    const ordered = [...this.racers].sort((a, b) => b.rank - a.rank || a.gridOrder - b.gridOrder);
+    ordered.forEach((r, i) => (r.place = i + 1));
+  }
+
+  private botInput(r: Racer): StepInput {
+    const t = this.track;
+    const proj = t.project(r.x, r.y, r.hintIndex);
+    const lane =
+      r.laneBase + Math.sin(this.time * BOT.laneFreq + r.lanePhase) * BOT.laneAmp;
+    const ahead = t.sampleAt(proj.s + BOT.lookahead);
+    const tx = ahead.x + ahead.nx * lane;
+    const ty = ahead.y + ahead.ny * lane;
+    const desired = Math.atan2(ty - r.y, tx - r.x);
+    let diff = desired - r.heading;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    const steer = Math.max(-1, Math.min(1, diff * 3));
+    const speed = Math.hypot(r.vx, r.vy);
+    const brake = Math.abs(diff) > 1.15 && speed > 45;
+
+    let boost = false;
+    let item = false;
+    if (r.candy >= CANDY.cost && this.rng() < BOT.boostChance * SIM.dt) boost = true;
+    if (r.item && this.time >= r.itemReadyAt) item = true;
+    return { steer, brake, boost, item };
+  }
+}

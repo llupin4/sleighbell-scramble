@@ -1,0 +1,15 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+
+# transient captures and local junk
+*.log
+tmp/
+captures/
+.DS_Store
+*.local
+
+# local env (credentials must never be committed)
+.env

@@ -1,0 +1,255 @@
+// HTML menu layer over the canvas: title, mode pick, character deal,
+// controls, results, highscores, about and pause.
+
+import { characterById, type Character } from './game/roster';
+import type { RaceResult } from './game/sim';
+import { loadScores, browserStore, sortScores, type ScoreRecord } from './game/scores';
+import { SCORE } from './game/constants';
+import { drawPortrait } from './render/renderer';
+import { CREATOR } from './config';
+
+export type Screen =
+  | 'title' | 'mode' | 'deal' | 'controls'
+  | 'results' | 'scores' | 'about' | 'paused' | 'none';
+
+export interface UiCallbacks {
+  onNewGame(): void;
+  onMode(mode: 'solo' | 'coop'): void;
+  onDealPick(id: string): void;
+  onStart(): void;
+  onRematch(): void;
+  onMenu(): void;
+  onResume(): void;
+  onQuitToMenu(): void;
+  onBack(): void;
+  onOpenScores(): void;
+  onOpenAbout(): void;
+}
+
+export class Ui {
+  private toastTimer: number | undefined;
+
+  constructor(
+    private root: HTMLElement,
+    private toastEl: HTMLElement,
+    private cb: UiCallbacks,
+  ) {}
+
+  show(screen: Screen): void {
+    this.root.innerHTML = '';
+    this.root.classList.toggle('hidden', screen === 'none');
+    if (screen === 'none') return;
+    const panel = el('div', 'panel');
+    this.root.appendChild(panel);
+    switch (screen) {
+      case 'title': this.title(panel); break;
+      case 'mode': this.mode(panel); break;
+      case 'controls': this.controls(panel); break;
+      case 'scores': this.scores(panel); break;
+      case 'about': this.about(panel); break;
+      case 'paused': this.paused(panel); break;
+      default: break;
+    }
+  }
+
+  /** Character deal screen; the deal is stable while shown. */
+  showDeal(cards: Character[], phase: 'p1' | 'p2', picked: string[]): void {
+    this.root.innerHTML = '';
+    this.root.classList.remove('hidden');
+    const panel = el('div', 'panel');
+    this.root.appendChild(panel);
+    txt(panel, 'h1', null, phase === 'p1' ? 'PLAYER 1 — CHOOSE YOUR SLED' : 'PLAYER 2 — CHOOSE YOUR SLED');
+    if (picked.length > 0) {
+      txt(panel, 'p', 'hint', `P1 has chosen ${characterById(picked[0]).name}.`);
+    }
+    const row = el('div', 'cards');
+    panel.appendChild(row);
+    for (const c of cards) {
+      const taken = picked.includes(c.id);
+      const card = el('button', `card${taken ? ' taken' : ''}`);
+      card.disabled = taken;
+      const art = document.createElement('canvas');
+      art.width = 84;
+      art.height = 96;
+      art.className = 'card-art';
+      card.appendChild(art);
+      txt(card, 'span', 'card-name', c.name);
+      if (!taken) card.addEventListener('click', () => this.cb.onDealPick(c.id));
+      row.appendChild(card);
+      drawPortrait(art, c.id);
+    }
+    txt(panel, 'p', 'hint', 'Characters handle alike — pick by silhouette.');
+  }
+
+  showResults(results: RaceResult[]): void {
+    this.root.innerHTML = '';
+    this.root.classList.remove('hidden');
+    const panel = el('div', 'panel');
+    this.root.appendChild(panel);
+    txt(panel, 'h1', null, 'FINAL STANDINGS');
+
+    const table = el('table', 'results');
+    panel.appendChild(table);
+    const head = table.createTHead().insertRow();
+    for (const t of ['Place', 'Racer', 'Laps', 'Points']) th(head, t);
+    const body = table.createTBody();
+    const sorted = [...results].sort((a, b) => a.place - b.place);
+    for (const r of sorted) {
+      const row = body.insertRow();
+      if (r.isHuman) row.className = 'human-row';
+      td(row, ordinal(r.place));
+      td(row, characterById(r.character).name + (r.isHuman ? ` (P${r.slot + 1})` : ''));
+      td(row, String(r.laps));
+      td(row, String(r.points));
+      if (r.isHuman) {
+        const bonus = SCORE.placeBonus[r.place - 1];
+        txt(panel, 'p', 'breakdown',
+          `P${r.slot + 1}: ${r.laps} × ${SCORE.perLap} + ${ordinal(r.place)} bonus ${bonus} = ${r.points} points`);
+      }
+    }
+
+    const btns = el('div', 'btn-row');
+    panel.appendChild(btns);
+    button(btns, 'Race Again', () => this.cb.onRematch(), 'primary');
+    button(btns, 'Main Menu', () => this.cb.onMenu());
+  }
+
+  private title(panel: HTMLElement): void {
+    txt(panel, 'h1', null, 'SLEIGHBELL SCRAMBLE');
+    txt(panel, 'p', 'tagline', 'Two minutes to midnight. Six sleds. One frozen millpond.');
+    const btns = el('div', 'btn-row');
+    panel.appendChild(btns);
+    button(btns, 'New Game', () => this.cb.onNewGame(), 'primary');
+    button(btns, 'Highscores', () => this.cb.onOpenScores());
+    button(btns, 'About', () => this.cb.onOpenAbout());
+  }
+
+  private mode(panel: HTMLElement): void {
+    txt(panel, 'h1', null, 'NEW GAME');
+    const btns = el('div', 'btn-row');
+    panel.appendChild(btns);
+    button(btns, 'Solo', () => this.cb.onMode('solo'), 'primary');
+    button(btns, 'Two Players', () => this.cb.onMode('coop'));
+    button(btns, 'Back', () => this.cb.onBack());
+    txt(panel, 'p', 'hint', 'Six racers. One 120-second race to the midnight bell.');
+  }
+
+  private controls(panel: HTMLElement): void {
+    txt(panel, 'h1', null, 'CONTROLS');
+    const table = el('table', 'controls');
+    panel.appendChild(table);
+    const head = table.createTHead().insertRow();
+    for (const t of ['Action', 'P1', 'P2']) th(head, t);
+    const rows: Array<[string, string, string]> = [
+      ['Steer', 'A / D', '← / →'],
+      ['Brake', 'S', '↓'],
+      ['Spend candy on boost', 'W', '↑'],
+      ['Use held item', 'Left Shift', 'Enter'],
+      ['Pause', 'Escape', 'Escape'],
+    ];
+    const body = table.createTBody();
+    for (const [a, p1, p2] of rows) {
+      const row = body.insertRow();
+      td(row, a);
+      td(row, p1);
+      td(row, p2);
+    }
+    txt(panel, 'p', 'hint', 'Auto-accelerate is on. Braking tightens your turn. Either control set works in Solo.');
+    const btns = el('div', 'btn-row');
+    panel.appendChild(btns);
+    button(btns, 'Start Race', () => this.cb.onStart(), 'primary');
+    button(btns, 'Back', () => this.cb.onBack());
+  }
+
+  private scores(panel: HTMLElement): void {
+    txt(panel, 'h1', null, 'HIGHSCORES');
+    const records: ScoreRecord[] = sortScores(loadScores(browserStore()));
+    if (records.length === 0) {
+      txt(panel, 'p', 'empty', 'No completed races yet. The pond is waiting.');
+    } else {
+      const wrap = el('div', 'score-scroll');
+      panel.appendChild(wrap);
+      const table = el('table', 'scores');
+      wrap.appendChild(table);
+      const head = table.createTHead().insertRow();
+      for (const t of ['Points', 'Racer', 'Slot', 'Mode', 'Laps', 'Place', 'Date']) th(head, t);
+      const body = table.createTBody();
+      for (const r of records) {
+        const row = body.insertRow();
+        td(row, String(r.points));
+        td(row, characterById(r.character).name);
+        td(row, `P${r.slot + 1}`);
+        td(row, r.mode === 'coop' ? 'Two Players' : 'Solo');
+        td(row, String(r.laps));
+        td(row, ordinal(r.place));
+        td(row, new Date(r.date).toLocaleString());
+      }
+    }
+    const btns = el('div', 'btn-row');
+    panel.appendChild(btns);
+    button(btns, 'Back', () => this.cb.onBack());
+  }
+
+  private about(panel: HTMLElement): void {
+    txt(panel, 'h1', null, 'ABOUT');
+    txt(panel, 'p', null, `Concept and direction: ${CREATOR}.`);
+    txt(panel, 'p', null, 'Implementation: Qwen4-35B-A3B via Pi.');
+    txt(panel, 'p', null, 'Third-party assets: none — every sprite, sound and drift is generated in code.');
+    txt(panel, 'p', 'scoring-rule',
+      'Scoring: 1,000 points per completed lap, plus 600 for first, 350 for second, 200 for third. ' +
+      'A lap needs every sector gate in order, then a forward crossing of the finish line.');
+    const btns = el('div', 'btn-row');
+    panel.appendChild(btns);
+    button(btns, 'Back', () => this.cb.onBack());
+  }
+
+  private paused(panel: HTMLElement): void {
+    txt(panel, 'h1', null, 'PAUSED');
+    txt(panel, 'p', 'hint', 'The clock and every effect are frozen until you resume.');
+    const btns = el('div', 'btn-row');
+    panel.appendChild(btns);
+    button(btns, 'Resume', () => this.cb.onResume(), 'primary');
+    button(btns, 'Quit to Menu', () => this.cb.onQuitToMenu());
+  }
+
+  toast(message: string): void {
+    this.toastEl.textContent = message;
+    this.toastEl.classList.add('show');
+    window.clearTimeout(this.toastTimer);
+    this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove('show'), 2600);
+  }
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (className) e.className = className;
+  return e;
+}
+
+function txt(parent: HTMLElement, tag: string, className: string | null, text: string): void {
+  const e = el(tag as keyof HTMLElementTagNameMap, className ?? undefined);
+  e.textContent = text;
+  parent.appendChild(e);
+}
+
+function th(row: HTMLTableRowElement, text: string): void {
+  const e = document.createElement('th');
+  e.textContent = text;
+  row.appendChild(e);
+}
+
+function td(row: HTMLTableRowElement, text: string): void {
+  row.insertCell().textContent = text;
+}
+
+function button(parent: HTMLElement, label: string, onClick: () => void, cls = ''): void {
+  const b = el('button', `menu-btn${cls ? ` ${cls}` : ''}`);
+  b.textContent = label;
+  b.addEventListener('click', onClick);
+  parent.appendChild(b);
+}
+
+function ordinal(n: number): string {
+  const suffix = n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th';
+  return `${n}${suffix}`;
+}

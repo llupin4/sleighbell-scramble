@@ -1,0 +1,223 @@
+/* Sleighbell Scramble — winter-night menu styling over the pixel canvas. */
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: #0b0e1d;
+  color: #f2f4ff;
+  font-family: 'Courier New', Courier, monospace;
+  overflow: hidden;
+}
+
+#app {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#screen {
+  /* 16:9 letterboxed, nearest-neighbour upscaled by the renderer. */
+  width: min(100vw, calc(100vh * 16 / 9));
+  height: min(100vh, calc(100vw * 9 / 16));
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  background: #0b0e1d;
+}
+
+#ui {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+#ui.hidden {
+  display: none;
+}
+
+.panel {
+  pointer-events: auto;
+  background: rgba(16, 20, 44, 0.94);
+  border: 2px solid #3a4370;
+  border-radius: 8px;
+  padding: 22px 30px;
+  max-width: 660px;
+  max-height: 92vh;
+  overflow-y: auto;
+  text-align: center;
+  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.6);
+}
+
+.panel h1 {
+  margin: 0 0 14px;
+  color: #ffd23f;
+  font-size: 22px;
+  letter-spacing: 2px;
+}
+
+.tagline {
+  color: #aab3d9;
+  margin: 0 0 18px;
+}
+
+.hint {
+  color: #8b94bd;
+  font-size: 12px;
+  margin: 14px 0 0;
+}
+
+.empty {
+  color: #aab3d9;
+  font-style: italic;
+}
+
+.scoring-rule {
+  color: #cdd4ef;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.btn-row {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+  align-items: center;
+}
+
+.menu-btn {
+  min-width: 220px;
+  padding: 10px 18px;
+  background: #232b52;
+  border: 1px solid #4a5588;
+  border-radius: 4px;
+  color: #f2f4ff;
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.menu-btn:hover {
+  background: #2e3866;
+}
+
+.menu-btn.primary {
+  background: #d9a441;
+  border-color: #f0c060;
+  color: #141a35;
+  font-weight: bold;
+}
+
+.menu-btn.primary:hover {
+  background: #e8b558;
+}
+
+/* Character deal */
+.cards {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.card {
+  background: #232b52;
+  border: 2px solid #4a5588;
+  border-radius: 6px;
+  padding: 8px;
+  cursor: pointer;
+  color: #f2f4ff;
+  font-family: inherit;
+}
+
+.card:hover:not(.taken) {
+  border-color: #ffd23f;
+  background: #2e3866;
+}
+
+.card.taken {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.card-art {
+  display: block;
+  image-rendering: pixelated;
+  border-radius: 4px;
+}
+
+.card-name {
+  display: block;
+  margin-top: 6px;
+  font-size: 11px;
+}
+
+/* Tables */
+table {
+  border-collapse: collapse;
+  margin: 10px auto;
+}
+
+th,
+td {
+  padding: 5px 12px;
+  border-bottom: 1px solid #2c3560;
+  font-size: 12px;
+  text-align: left;
+}
+
+th {
+  color: #ffd23f;
+}
+
+.human-row td {
+  background: rgba(255, 210, 63, 0.09);
+}
+
+.breakdown {
+  color: #cdd4ef;
+  font-size: 12px;
+  margin: 6px 0 0;
+}
+
+.score-scroll {
+  max-height: 52vh;
+  overflow-y: auto;
+}
+
+.controls td:first-child {
+  color: #aab3d9;
+}
+
+/* Toast for save failures and brief notices. */
+#toast {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(16, 20, 44, 0.95);
+  border: 1px solid #d9a441;
+  border-radius: 4px;
+  color: #ffd23f;
+  font-size: 12px;
+  padding: 8px 16px;
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+
+#toast.show {
+  opacity: 1;
+}
