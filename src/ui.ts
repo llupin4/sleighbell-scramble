@@ -193,7 +193,8 @@ export class Ui {
   private about(panel: HTMLElement): void {
     txt(panel, 'h1', null, 'ABOUT');
     txt(panel, 'p', null, `Concept and direction: ${CREATOR}.`);
-    txt(panel, 'p', null, 'Implementation: Qwen4-35B-A3B via Pi.');
+    txt(panel, 'p', null,
+      'Implementation: unsloth/Qwen4-35B-A3B-GGUF (UD-Q4_K_XL) via Pi on llama-server.');
     txt(panel, 'p', null, 'Third-party assets: none — every sprite, sound and drift is generated in code.');
     txt(panel, 'p', 'scoring-rule',
       'Scoring: 1,000 points per completed lap, plus 600 for first, 350 for second, 200 for third. ' +

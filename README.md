@@ -4,6 +4,9 @@ A two-minute, six-sled sledding race around Clocktower Common's frozen millpond.
 Canvas 2D racing under HTML menus; every sprite, sound and surface is generated
 in code — there are no asset files.
 
+Built with the Pi coding-agent harness driven by
+`unsloth/Qwen4-35B-A3B-GGUF` (UD-Q4_K_XL, two-shard GGUF) on llama-server.
+
 ## Run it
 
 ```sh
