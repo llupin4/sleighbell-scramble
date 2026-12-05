@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { Track, HALF_W } from '../src/game/track';
 import { buildCourse, buildSky, buildLights } from '../src/render/three/course';
 import { chasePose, CAM3D } from '../src/render/three/camera3d';
-import { pickFrame, interpRacer } from '../src/render/three/racers3d';
+import { pickFrame, interpRacer, rear34Variant } from '../src/render/three/racers3d';
 import { splitRects } from '../src/render/renderer';
 import { drawHudBar, drawCountdown, drawMidnight } from '../src/render/hud';
 import { wx, wz, ws } from '../src/render/three/convert';
@@ -238,6 +238,29 @@ describe('billboard frame choice', () => {
   it('clamps the lean roll', () => {
     expect(pickFrame(0, racer, { x: -10, z: 0 }, { x: 1, z: 0 }, 99).roll).toBeCloseTo(0.275, 5);
     expect(pickFrame(0, racer, { x: -10, z: 0 }, { x: 1, z: 0 }, -99).roll).toBeCloseTo(-0.275, 5);
+  });
+});
+
+describe('rear three-quarter variant', () => {
+  it('fills the whole rear zone when only the drawn 3/4 frame exists', () => {
+    expect(rear34Variant(0, false)).toBe('rear34');
+    expect(rear34Variant(0.9, false)).toBe('rear34m');
+    expect(rear34Variant(-0.9, false)).toBe('rear34');
+  });
+
+  it('splits rear from 3/4 once drawn rear art exists', () => {
+    expect(rear34Variant(0, true)).toBe('rear');
+    expect(rear34Variant(0.2, true)).toBe('rear');
+    expect(rear34Variant(-0.2, true)).toBe('rear');
+    expect(rear34Variant(0.6, true)).toBe('rear34m');
+    expect(rear34Variant(-0.6, true)).toBe('rear34');
+  });
+
+  it('mirrors on the camera-left side only', () => {
+    // rightness > 0 means the sled crosses the camera view to the right,
+    // i.e. the camera sits on the sled's left flank.
+    expect(rear34Variant(0.36, true)).toBe('rear34m');
+    expect(rear34Variant(-0.36, true)).toBe('rear34');
   });
 });
 

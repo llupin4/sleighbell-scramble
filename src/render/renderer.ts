@@ -19,6 +19,7 @@ import { drawHudBar, drawCountdown, drawMidnight } from './hud';
 import { buildCourse, buildSky, buildLights, type CourseRefs } from './three/course';
 import { RacerSprites, PuffClouds } from './three/racers3d';
 import { makeCharacterSprites, type FrameName } from './three/spriteart';
+import { JuniperArt } from './three/juniper-art';
 import { chasePose, CAM3D } from './three/camera3d';
 
 export interface DrawState {
@@ -66,6 +67,8 @@ export class Renderer {
   private viewCount = -1;
   private lastSim: Sim | null = null;
   private textureCache = new Map<string, Record<FrameName, THREE.Texture>>();
+  private juniperArt = new JuniperArt();
+  private juniperSwapPending = false;
   private cssW = VIEW_W;
   private cssH = VIEW_H;
 
@@ -93,6 +96,10 @@ export class Renderer {
     this.scene.add(this.course.group, buildSky(), buildLights());
     this.sprites = new RacerSprites(this.scene);
     this.puffs = new PuffClouds(this.scene);
+    this.juniperArt.onReady = () => {
+      this.juniperSwapPending = true;
+    };
+    this.juniperArt.load();
     this.resize();
   }
 
@@ -115,14 +122,33 @@ export class Renderer {
     if (cached) return cached;
     const char = characterById(characterId);
     const frames = makeCharacterSprites(char);
-    const tex = {} as Record<FrameName, THREE.Texture>;
+    const tex = {} as Record<FrameName, THREE.Texture> & { rear34?: THREE.Texture; rearCustom?: boolean };
     for (const name of ['rear', 'front', 'sideL', 'sideR'] as FrameName[]) {
       const t = new THREE.CanvasTexture(frames[name]);
       t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = 2;
       tex[name] = t;
     }
-    this.textureCache.set(characterId, tex);
+    // Juniper alone uses drawn SVG frames; procedural art stays the fallback
+    // until the files land, and for any frame that fails to load.
+    if (characterId === 'juniper') {
+      const art = this.juniperArt;
+      if (art.has('rear34')) {
+        tex.rear34 = art.texture('rear34')!;
+      }
+      if (art.has('rear')) {
+        tex.rear = art.texture('rear', false) ?? tex.rear;
+        tex.rearCustom = true;
+      }
+      if (art.has('front')) tex.front = art.texture('front') ?? tex.front;
+      if (art.has('side')) {
+        // The drawn side view faces left, so it is the left-travel frame;
+        // mirror it for the right-travel direction.
+        tex.sideL = art.texture('side') ?? tex.sideL;
+        tex.sideR = art.texture('side', true) ?? tex.sideR;
+      }
+    }
+    this.textureCache.set(characterId, tex as Record<FrameName, THREE.Texture>);
     return tex;
   }
 
@@ -160,6 +186,14 @@ export class Renderer {
       this.viewCount = -1;
     }
     this.layoutViews();
+
+    // Juniper's SVG frames can land after the first draw (menu-to-race is
+    // usually long enough, but not guaranteed); rebuild the lineup once.
+    if (this.juniperSwapPending) {
+      this.juniperSwapPending = false;
+      this.textureCache.delete('juniper');
+      this.sprites.setLineup(sim, (id) => this.textures(id));
+    }
 
     const humans = this.humans(sim);
     // Advance each view's chase camera and place its camera.

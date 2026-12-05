@@ -77,6 +77,26 @@ interface SpriteTextures {
   front: THREE.Texture;
   sideL: THREE.Texture;
   sideR: THREE.Texture;
+  /** Optional rear three-quarter frame for characters with drawn art. */
+  rear34?: THREE.Texture;
+  /** True when `rear` came from drawn art; enables the rear/rear34 split. */
+  rearCustom?: boolean;
+}
+
+/**
+ * Within the rear zone, split pure rear from the three-quarter view by how
+ * oblique the camera is. With drawn rear art the split shows both frames as
+ * the sled turns through space; without one (procedural rear only) the whole
+ * zone uses the three-quarter frame so the drawn art stays on screen.
+ */
+export function rear34Variant(
+  rightness: number,
+  hasCustomRear: boolean,
+): 'rear' | 'rear34' | 'rear34m' {
+  if (!hasCustomRear) return rightness > 0 ? 'rear34m' : 'rear34';
+  if (rightness > 0.35) return 'rear34m';
+  if (rightness < -0.35) return 'rear34';
+  return 'rear';
 }
 
 class RacerSprite {
@@ -87,7 +107,8 @@ class RacerSprite {
   private glow: THREE.Mesh;
   private haze: THREE.Mesh;
   private marker?: THREE.Mesh; // human chevron marker
-  private materials: Record<FrameName, THREE.Material>;
+  private materials: Record<FrameName, THREE.Material> & { rear34?: THREE.Material };
+  private customRear = false;
 
   constructor(public readonly racerId: number, tex: SpriteTextures, isHuman: boolean, slot: number) {
     // Geometry origin at the runner contact line so roll pivots on the ground.
@@ -99,6 +120,12 @@ class RacerSprite {
       sideL: new THREE.MeshBasicMaterial({ map: tex.sideL, transparent: true, alphaTest: 0.05 }),
       sideR: new THREE.MeshBasicMaterial({ map: tex.sideR, transparent: true, alphaTest: 0.05 }),
     };
+    if (tex.rear34) {
+      this.materials.rear34 = new THREE.MeshBasicMaterial({
+        map: tex.rear34, transparent: true, alphaTest: 0.05,
+      });
+    }
+    this.customRear = !!tex.rearCustom;
     this.mesh = new THREE.Mesh(geo, this.materials.rear);
     this.mesh.scale.set(SLED_H, SLED_H, 1);
     this.pivot.add(this.mesh);
@@ -204,12 +231,27 @@ class RacerSprite {
       { x: fwd.x, z: fwd.z },
       drift,
     );
-    this.mesh.material = this.materials[pick.frame];
+    // Rear zone: choose pure rear vs three-quarter (and its mirror) by how
+    // oblique the camera is, so a turning sled reads as one rider rotating.
+    let frame: FrameName | 'rear34' = pick.frame;
+    let mirror = false;
+    if (frame === 'rear' && this.materials.rear34) {
+      const dx = Math.cos(heading);
+      const dz = Math.sin(heading);
+      const rightness = dx * -fwd.z + dz * fwd.x;
+      const variant = rear34Variant(rightness, this.customRear);
+      frame = variant === 'rear34m' ? 'rear34' : variant;
+      mirror = variant === 'rear34m';
+    }
+    this.mesh.material = this.materials[frame] as THREE.Material;
+    this.mesh.scale.set(mirror ? -SLED_H : SLED_H, SLED_H, 1);
     // Yaw billboard: face the camera around Y; roll leans into drift.
     const yaw = Math.atan2(camPos.x - this.group.position.x, camPos.z - this.group.position.z);
     this.pivot.rotation.set(0, yaw, 0);
-    this.mesh.rotation.z = pick.roll;
-    this.shield.rotation.z = pick.roll * 0.5;
+    // Mirrored geometry flips the lean direction with it.
+    const roll = mirror ? -pick.roll : pick.roll;
+    this.mesh.rotation.z = roll;
+    this.shield.rotation.z = roll * 0.5;
   }
 
   dispose(): void {
