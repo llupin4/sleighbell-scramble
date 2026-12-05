@@ -16,7 +16,7 @@ import { ChaseCam } from './chase';
 import { interpRacer } from './three/racers3d';
 import { characterById } from '../game/roster';
 import { drawSledSprite, PALETTE } from './scene';
-import { drawHudBar, drawCountdown, drawBellBanner, drawItemToast } from './hud';
+import { drawHudBar, drawCountdown, drawBellBanner, drawItemToast, hudScale } from './hud';
 import { buildCourse, buildSky, buildLights, yawToCamera, makePickupMesh, type CourseRefs } from './three/course';
 import { DYNAMIC } from '../game/constants';
 import {
@@ -366,7 +366,8 @@ export class Renderer {
       }
       const flash = this.itemFlash[slot];
       if (flash && state.now < flash.until) {
-        drawItemToast(ctx, r.x + r.w / 2, r.y + r.h - 26, flash.text, (flash.until - state.now) / 0.5);
+        const hs = hudScale(r.w, r.h);
+        drawItemToast(ctx, r.x + r.w / 2, r.y + r.h - 26 * hs, flash.text, (flash.until - state.now) / 0.5, hs);
       }
     });
     if (humans.length > 1) {

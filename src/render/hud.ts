@@ -16,6 +16,15 @@ function font(weight: number, size: number): string {
   return `${weight} ${size}px ${HUD_FONT}`;
 }
 
+/**
+ * HUD scale relative to the viewport: designed at 960x540, so a 1920x1080
+ * window draws every panel and letter twice as large. Clamped so split-screen
+ * halves stay readable and giant windows stay sane.
+ */
+export function hudScale(w: number, h: number): number {
+  return Math.max(0.6, Math.min(w / 960, h / 540, 3));
+}
+
 export const P_COLORS = ['#ffd23f', '#41d6ff'];
 
 function ordinal(n: number): string {
@@ -38,6 +47,7 @@ function panel(
   r: number,
   fill: string,
   stroke: string,
+  lw = 1.5,
 ): void {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
@@ -49,25 +59,25 @@ function panel(
   ctx.fillStyle = fill;
   ctx.fill();
   ctx.strokeStyle = stroke;
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = lw;
   ctx.stroke();
 }
 
-/** The held-item glyph, centred on (cx, cy), about 14px tall. */
-function drawItemIcon(ctx: CanvasRenderingContext2D, cx: number, cy: number, item: ItemKind): void {
+/** The held-item glyph, centred on (cx, cy), about 14*s px tall. */
+function drawItemIcon(ctx: CanvasRenderingContext2D, cx: number, cy: number, item: ItemKind, s = 1): void {
   if (item === 'puff') {
     ctx.fillStyle = '#eef3fb';
     ctx.beginPath();
-    ctx.arc(cx - 2, cy + 1, 3.4, 0, Math.PI * 2);
-    ctx.arc(cx + 2.5, cy - 1, 4, 0, Math.PI * 2);
+    ctx.arc(cx - 2 * s, cy + 1 * s, 3.4 * s, 0, Math.PI * 2);
+    ctx.arc(cx + 2.5 * s, cy - 1 * s, 4 * s, 0, Math.PI * 2);
     ctx.fill();
   } else {
     ctx.fillStyle = '#ffd23f';
     ctx.beginPath();
-    ctx.arc(cx, cy - 2, 4.4, Math.PI, 0);
-    ctx.lineTo(cx + 4.4, cy + 2);
-    ctx.lineTo(cx, cy + 6);
-    ctx.lineTo(cx - 4.4, cy + 2);
+    ctx.arc(cx, cy - 2 * s, 4.4 * s, Math.PI, 0);
+    ctx.lineTo(cx + 4.4 * s, cy + 2 * s);
+    ctx.lineTo(cx, cy + 6 * s);
+    ctx.lineTo(cx - 4.4 * s, cy + 2 * s);
     ctx.closePath();
     ctx.fill();
   }
@@ -90,102 +100,120 @@ export function drawHudBar(
   now: number,
 ): void {
   const color = P_COLORS[focus.slot] ?? P_COLORS[0];
+  const s = hudScale(w, h);
 
   // Top middle: clock over place and lap.
-  const bw = 148;
-  const bh = 40;
+  const bw = 148 * s;
+  const bh = 40 * s;
   const bx = x + w / 2 - bw / 2;
-  const by = y + 6;
-  panel(ctx, bx, by, bw, bh, 9, 'rgba(16, 20, 44, 0.82)', 'rgba(255, 210, 63, 0.4)');
+  const by = y + 6 * s;
+  panel(ctx, bx, by, bw, bh, 9 * s, 'rgba(16, 20, 44, 0.82)', 'rgba(255, 210, 63, 0.4)', 1.5 * s);
   const urgent = sim.timeLeft <= 10 && sim.phase === 'racing';
   ctx.textAlign = 'center';
-  ctx.font = font(800, 20);
+  ctx.font = font(800, 20 * s);
   ctx.fillStyle = urgent ? '#ff6b6b' : '#f2f4ff';
-  ctx.fillText(formatClock(sim.timeLeft), bx + bw / 2, by + 22);
-  ctx.font = font(600, 10);
+  ctx.fillText(formatClock(sim.timeLeft), bx + bw / 2, by + 22 * s);
+  ctx.font = font(600, 10 * s);
   ctx.fillStyle = '#aab3d9';
-  ctx.fillText(`${ordinal(focus.place)} · LAP ${Math.min(focus.laps + 1, 99)}`, bx + bw / 2, by + 34);
+  ctx.fillText(`${ordinal(focus.place)} · LAP ${Math.min(focus.laps + 1, 99)}`, bx + bw / 2, by + 34 * s);
 
   // Top right: the racer's card with a front-facing bust.
-  const cs = 46;
-  const cx = x + w - cs - 8;
-  const cy = y + 6;
-  panel(ctx, cx, cy, cs, cs, 9, 'rgba(16, 20, 44, 0.82)', color);
+  const cs = 46 * s;
+  const cx = x + w - cs - 8 * s;
+  const cy = y + 6 * s;
+  panel(ctx, cx, cy, cs, cs, 9 * s, 'rgba(16, 20, 44, 0.82)', color, 1.5 * s);
   // No clip: the sprite is scaled to sit inside the card, and the stub ctx
   // in tests has no clip.
   ctx.save();
-  ctx.translate(cx + cs / 2, cy + cs / 2 + 3);
+  ctx.translate(cx + cs / 2, cy + cs / 2 + 3 * s);
   ctx.rotate(-Math.PI / 2); // face up, like the menu portraits
   drawSledSprite(ctx, characterById(focus.character), {
     speed01: 0.2,
     scarfWave: 1.2 + 0.3 * Math.sin(now * 2),
-    scale: 1.35,
+    scale: 1.35 * s,
   });
   ctx.restore();
   ctx.textAlign = 'left';
-  ctx.font = font(800, 9);
+  ctx.font = font(800, 9 * s);
   ctx.fillStyle = color;
-  ctx.fillText(`P${focus.slot + 1}`, cx + 4, cy + 11);
+  ctx.fillText(`P${focus.slot + 1}`, cx + 4 * s, cy + 11 * s);
 
   // Bottom left: the held item, its name and its key.
   const itemKey = focus.slot === 0 ? 'SHIFT' : 'ENTER';
-  const iw = 128;
-  const ih = 38;
-  const ix = x + 8;
-  const iy = y + h - ih - 8;
-  panel(ctx, ix, iy, iw, ih, 9, 'rgba(16, 20, 44, 0.82)', focus.item === null ? 'rgba(242,244,255,0.25)' : 'rgba(242,244,255,0.6)');
-  drawItemIcon(ctx, ix + 14, iy + ih / 2, focus.item ?? 'puff');
+  const iw = 128 * s;
+  const ih = 38 * s;
+  const ix = x + 8 * s;
+  const iy = y + h - ih - 8 * s;
+  panel(
+    ctx,
+    ix,
+    iy,
+    iw,
+    ih,
+    9 * s,
+    'rgba(16, 20, 44, 0.82)',
+    focus.item === null ? 'rgba(242,244,255,0.25)' : 'rgba(242,244,255,0.6)',
+    1.5 * s,
+  );
+  drawItemIcon(ctx, ix + 14 * s, iy + ih / 2, focus.item ?? 'puff', s);
   if (focus.item === null) ctx.globalAlpha = 0.55;
-  ctx.font = font(800, 11);
+  ctx.font = font(800, 11 * s);
   ctx.fillStyle = focus.item === null ? 'rgba(242,244,255,0.6)' : focus.item === 'shield' ? '#ffd23f' : '#eef3fb';
-  ctx.fillText(focus.item === null ? 'NO ITEM' : focus.item.toUpperCase(), ix + 26, iy + ih / 2 + 4);
+  ctx.fillText(focus.item === null ? 'NO ITEM' : focus.item.toUpperCase(), ix + 26 * s, iy + ih / 2 + 4 * s);
   ctx.globalAlpha = 1;
-  drawKeyCap(ctx, ix + iw - capWidth(itemKey) - 6, iy + ih / 2 + 3, itemKey, focus.item !== null);
+  drawKeyCap(ctx, ix + iw - capWidth(itemKey, s) - 6 * s, iy + ih / 2 + 3 * s, itemKey, focus.item !== null, s);
 
   // Bottom right: three peppermints toward the boost, flashing when ready.
   const boostKey = focus.slot === 0 ? 'W' : '↑';
   const ready = focus.candy >= CANDY.cost;
-  const icon = 20;
-  const gap = 4;
-  const capW = capWidth(boostKey);
-  const clusterW = 3 * icon + 2 * gap + 6 + capW;
-  const bxr = x + w - clusterW - 8;
-  const byr = y + h - ih - 8;
+  const icon = 20 * s;
+  const gap = 4 * s;
+  const capW = capWidth(boostKey, s);
+  const clusterW = 3 * icon + 2 * gap + 6 * s + capW;
+  const bxr = x + w - clusterW - 8 * s;
+  const byr = y + h - ih - 8 * s;
   if (ready) {
     // Gentle flash so an affordable boost never waits to be noticed.
     const pulse = 0.1 + 0.1 * (0.5 + 0.5 * Math.sin(now * 5));
-    panel(ctx, bxr, byr, clusterW, ih, 9, `rgba(255, 210, 63, ${pulse.toFixed(3)})`, 'rgba(255, 210, 63, 0.85)');
+    panel(ctx, bxr, byr, clusterW, ih, 9 * s, `rgba(255, 210, 63, ${pulse.toFixed(3)})`, 'rgba(255, 210, 63, 0.85)', 1.5 * s);
   }
   const filled = Math.min(focus.candy, CANDY.cost);
   for (let i = 0; i < CANDY.cost; i++) {
     ctx.save();
-    ctx.translate(bxr + 6 + i * (icon + gap), byr + (ih - icon) / 2);
+    ctx.translate(bxr + 6 * s + i * (icon + gap), byr + (ih - icon) / 2);
     if (i >= filled) ctx.globalAlpha = 0.25;
     drawPeppermint2D(ctx, icon);
     ctx.restore();
   }
-  drawKeyCap(ctx, bxr + 6 + 3 * (icon + gap) + 2, byr + ih / 2 + 3, boostKey, ready);
+  drawKeyCap(ctx, bxr + 6 * s + 3 * (icon + gap) + 2 * s, byr + ih / 2 + 3 * s, boostKey, ready, s);
   ctx.textAlign = 'left';
 }
 
-/** Width of a key cap for a label at the HUD's 8px fun font. */
-function capWidth(label: string): number {
-  return label.length * 5.2 + 8;
+/** Width of a key cap for a label at the HUD's 8*s px fun font. */
+function capWidth(label: string, s = 1): number {
+  return (label.length * 5.2 + 8) * s;
 }
 
 /** A small bordered key cap, e.g. [W] or [SHIFT]. */
-function drawKeyCap(ctx: CanvasRenderingContext2D, cx: number, cy: number, label: string, hot: boolean): void {
-  const cw = capWidth(label);
+function drawKeyCap(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  label: string,
+  hot: boolean,
+  s = 1,
+): void {
+  const cw = capWidth(label, s);
   // Solid dark fill so the cap stays readable over the flashing boost panel.
   ctx.fillStyle = hot ? 'rgba(16,20,44,0.9)' : 'rgba(242,244,255,0.08)';
-  ctx.fillRect(cx, cy - 7, cw, 12);
+  ctx.fillRect(cx, cy - 7 * s, cw, 12 * s);
   ctx.strokeStyle = hot ? 'rgba(255,210,63,0.85)' : 'rgba(242,244,255,0.3)';
-  ctx.lineWidth = 1;
-  ctx.strokeRect(cx + 0.5, cy - 6.5, cw - 1, 11);
+  ctx.lineWidth = s;
+  ctx.strokeRect(cx + 0.5, cy - 6.5 * s, cw - 1, 11 * s);
   ctx.fillStyle = hot ? '#ffd23f' : 'rgba(242,244,255,0.6)';
-  ctx.font = font(800, 8);
+  ctx.font = font(800, 8 * s);
   ctx.textAlign = 'center';
-  ctx.fillText(label, cx + cw / 2, cy + 2);
+  ctx.fillText(label, cx + cw / 2, cy + 2 * s);
   ctx.textAlign = 'left';
 }
 
@@ -199,20 +227,21 @@ export function drawItemToast(
   cy: number,
   text: string,
   alpha: number,
+  s = 1,
 ): void {
   ctx.save();
   ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-  ctx.font = font(800, 12);
+  ctx.font = font(800, 12 * s);
   ctx.textAlign = 'center';
   // Estimated width keeps the toast drawable on the stub ctx in tests.
-  const wBox = text.length * 7.2 + 20;
+  const wBox = (text.length * 7.2 + 20) * s;
   ctx.fillStyle = 'rgba(10, 14, 30, 0.75)';
-  ctx.fillRect(cx - wBox / 2, cy - 10, wBox, 18);
+  ctx.fillRect(cx - wBox / 2, cy - 10 * s, wBox, 18 * s);
   ctx.strokeStyle = 'rgba(255,210,63,0.7)';
-  ctx.lineWidth = 1;
-  ctx.strokeRect(cx - wBox / 2 + 0.5, cy - 9.5, wBox - 1, 17);
+  ctx.lineWidth = s;
+  ctx.strokeRect(cx - wBox / 2 + 0.5, cy - 9.5 * s, wBox - 1, 17 * s);
   ctx.fillStyle = '#ffd23f';
-  ctx.fillText(text, cx, cy + 3);
+  ctx.fillText(text, cx, cy + 3 * s);
   ctx.restore();
   ctx.textAlign = 'left';
 }
@@ -221,19 +250,20 @@ export function drawItemToast(
 export function drawCountdown(ctx: CanvasRenderingContext2D, w: number, h: number, sim: Sim): void {
   const n = Math.ceil(sim.countdownLeft);
   const frac = sim.countdownLeft - Math.floor(sim.countdownLeft);
+  const s = hudScale(w, h);
   ctx.fillStyle = 'rgba(10, 14, 30, 0.35)';
   ctx.fillRect(0, 0, w, h);
   ctx.textAlign = 'center';
   ctx.fillStyle = PALETTE.hudText;
-  ctx.font = font(800, 13);
-  ctx.fillText('GET READY', w / 2, h / 2 - 34);
+  ctx.font = font(800, 13 * s);
+  ctx.fillText('GET READY', w / 2, h / 2 - 34 * s);
   ctx.save();
   ctx.translate(w / 2, h / 2);
   const pop = 1 + (1 - frac) * 0.15;
   ctx.scale(pop, pop);
-  ctx.font = font(800, 46);
+  ctx.font = font(800, 46 * s);
   ctx.fillStyle = n <= 1 ? '#7fe07f' : PALETTE.hudText;
-  ctx.fillText(String(Math.max(1, n)), 0, 16);
+  ctx.fillText(String(Math.max(1, n)), 0, 16 * s);
   ctx.restore();
   ctx.textAlign = 'left';
 }
@@ -241,14 +271,15 @@ export function drawCountdown(ctx: CanvasRenderingContext2D, w: number, h: numbe
 /** TIME'S UP! banner after the bell. */
 export function drawBellBanner(ctx: CanvasRenderingContext2D, w: number, h: number, sinceBell: number): void {
   const alpha = Math.min(1, sinceBell * 3);
+  const s = hudScale(w, h);
   ctx.fillStyle = `rgba(10, 14, 30, ${0.45 * alpha})`;
   ctx.fillRect(0, 0, w, h);
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ffd23f';
-  ctx.font = font(800, 30);
-  ctx.fillText("TIME'S UP!", w / 2, h / 2 - 4);
-  ctx.font = font(600, 12);
+  ctx.font = font(800, 30 * s);
+  ctx.fillText("TIME'S UP!", w / 2, h / 2 - 4 * s);
+  ctx.font = font(600, 12 * s);
   ctx.fillStyle = PALETTE.hudText;
-  ctx.fillText('THE BELL RINGS — STANDINGS FROZEN', w / 2, h / 2 + 16);
+  ctx.fillText('THE BELL RINGS — STANDINGS FROZEN', w / 2, h / 2 + 16 * s);
   ctx.textAlign = 'left';
 }

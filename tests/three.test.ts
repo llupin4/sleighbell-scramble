@@ -13,7 +13,7 @@ import { buildCourse, buildSky, buildLights } from '../src/render/three/course';
 import { chasePose, CAM3D } from '../src/render/three/camera3d';
 import { pickFrame, interpRacer, rear34Variant } from '../src/render/three/racers3d';
 import { splitRects } from '../src/render/renderer';
-import { drawHudBar, drawCountdown, drawBellBanner, drawItemToast } from '../src/render/hud';
+import { drawHudBar, drawCountdown, drawBellBanner, drawItemToast, hudScale } from '../src/render/hud';
 import { drawPeppermint2D, drawPresent2D } from '../src/render/three/pickupart';
 import { wx, wz, ws } from '../src/render/three/convert';
 import { ChaseCam } from '../src/render/chase';
@@ -361,6 +361,23 @@ describe('HUD overlay', () => {
     // Three peppermint boost icons are always drawn, filled or dimmed.
     expect(ctx.calls.filter((c) => c.op === 'arc').length).toBeGreaterThanOrEqual(3);
     expect(ctx.badArgs).toBe(0);
+  });
+
+  it('scales every element with the viewport size', () => {
+    expect(hudScale(960, 540)).toBe(1);
+    expect(hudScale(1920, 1080)).toBe(2);
+    // Split halves floor at 0.6 so they stay readable.
+    expect(hudScale(480, 540)).toBe(0.6);
+
+    const sim = makeSim(1);
+    const small = makeStubCtx();
+    drawHudBar(small, sim, sim.racers[0], 0, 0, 960, 540, 0);
+    const big = makeStubCtx();
+    drawHudBar(big, sim, sim.racers[0], 0, 0, 1920, 1080, 0);
+    // Last font set is the boost key cap: 8px at 960x540, 16px at 1920x1080.
+    expect(small.font).toContain('8px');
+    expect(big.font).toContain('16px');
+    expect(big.badArgs).toBe(0);
   });
 
   it('gives P2 its own keys and an empty slot label', () => {
