@@ -38,7 +38,6 @@ export class Ui {
   /** Race length pick; laps, not minutes, decide the race. */
   private selLaps: number = RACE.laps;
   private finishedEl: HTMLElement | null = null;
-  private finishedTimer: number | undefined;
   /** Solo races hide the P2 column from the controls dialog. */
   private solo = true;
 
@@ -70,16 +69,17 @@ export class Ui {
     this.finishedEl.classList.remove('pop');
     void this.finishedEl.offsetWidth;
     this.finishedEl.classList.add('pop');
-    window.clearTimeout(this.finishedTimer);
-    this.finishedTimer = window.setTimeout(() => this.hideFinished(), 3600);
+    // No auto-hide: the race may still be running after a human finishes,
+    // so the overlay stays until results replace it or we leave the race.
   }
 
   hideFinished(): void {
-    window.clearTimeout(this.finishedTimer);
     this.finishedEl?.classList.add('hidden');
   }
 
   show(screen: Screen): void {
+    // Pausing mid-race must not wipe the finished overlay; leaving does.
+    if (screen !== 'paused') this.hideFinished();
     this.root.innerHTML = '';
     this.root.classList.toggle('hidden', screen === 'none');
     if (screen === 'none') return;
@@ -127,6 +127,7 @@ export class Ui {
   }
 
   showResults(results: RaceResult[]): void {
+    this.hideFinished();
     this.root.innerHTML = '';
     this.root.classList.remove('hidden');
     const panel = el('div', 'panel');
