@@ -116,7 +116,7 @@ export class Ui {
 
   private title(panel: HTMLElement): void {
     txt(panel, 'h1', null, 'SLEIGHBELL SCRAMBLE');
-    txt(panel, 'p', 'tagline', 'Two minutes to midnight. Six sleds. One frozen millpond.');
+    txt(panel, 'p', 'tagline', 'Two minutes on the clock. Meet you at the millpond.');
     const btns = el('div', 'btn-row');
     panel.appendChild(btns);
     button(btns, 'New Game', () => this.cb.onNewGame(), 'primary');
@@ -131,7 +131,7 @@ export class Ui {
     button(btns, 'Solo', () => this.cb.onMode('solo'), 'primary');
     button(btns, 'Two Players', () => this.cb.onMode('coop'));
     button(btns, 'Back', () => this.cb.onBack());
-    txt(panel, 'p', 'hint', 'Six racers. One 120-second race to the midnight bell.');
+    txt(panel, 'p', 'hint', 'Six racers. One 120-second race. The bell rings when the two minutes are up.');
   }
 
   private controls(panel: HTMLElement): void {

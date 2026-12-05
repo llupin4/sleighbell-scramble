@@ -32,7 +32,7 @@ class Game {
   private picked: string[] = [];
 
   private paused = false;
-  /** Seconds since the midnight bell, for the banner and results delay. */
+  /** Seconds since the race bell, for the banner and results delay. */
   private sinceBell: number | null = null;
   private resultsShown = false;
 

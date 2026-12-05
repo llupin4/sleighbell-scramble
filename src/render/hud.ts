@@ -1,5 +1,5 @@
 // Race HUD drawn on the 2D overlay canvas above the WebGL scene: per-player
-// bars in split-screen, the countdown and the midnight banner. Pure 2D canvas
+// bars in split-screen, the countdown and the race-bell banner. Pure 2D canvas
 // calls, so the existing stub-ctx tests can assert on it without a GPU.
 
 import type { Sim, Racer } from '../game/sim';
@@ -110,15 +110,15 @@ export function drawCountdown(ctx: CanvasRenderingContext2D, w: number, h: numbe
   ctx.textAlign = 'left';
 }
 
-/** MIDNIGHT! banner after the bell. */
-export function drawMidnight(ctx: CanvasRenderingContext2D, w: number, h: number, sinceBell: number): void {
+/** TIME'S UP! banner after the bell. */
+export function drawBellBanner(ctx: CanvasRenderingContext2D, w: number, h: number, sinceBell: number): void {
   const alpha = Math.min(1, sinceBell * 3);
   ctx.fillStyle = `rgba(10, 14, 30, ${0.45 * alpha})`;
   ctx.fillRect(0, 0, w, h);
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ffd23f';
   ctx.font = 'bold 28px monospace';
-  ctx.fillText('MIDNIGHT!', w / 2, h / 2 - 4);
+  ctx.fillText("TIME'S UP!", w / 2, h / 2 - 4);
   ctx.font = '11px monospace';
   ctx.fillStyle = PALETTE.hudText;
   ctx.fillText('THE BELL RINGS — STANDINGS FROZEN', w / 2, h / 2 + 16);

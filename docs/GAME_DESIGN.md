@@ -1,9 +1,9 @@
 # Sleighbell Scramble
 
-Two minutes to midnight. Six sleds round the frozen millpond under the workshop lights. You’re half a length behind Santa. There’s a boost strip on the inside exit, but one more peppermint on the outside buys a boost you can spend anywhere. The clock is still ticking when you cross the line.
+Two minutes on the clock. Six sleds round the frozen millpond under the workshop lights. You’re half a length behind Santa. There’s a boost strip on the inside exit, but one more peppermint on the outside buys a boost you can spend anywhere. The clock is still ticking when you cross the line.
 
 ## Race format
-One or two humans, six racers total, one 120-second race. Everyone races until the midnight bell. One fixed top-down pixel-art view keeps both players on screen even a lap apart. Target an 18–24 second clean lap. Auto-accelerate so a new player can concentrate on steering. Velocity takes a moment to follow the sled’s heading. Braking tightens turns. Deep snow costs speed and the outer banks guide a wayward sled back onto the course. Sleds can pass through each other so nobody gets pinned.
+One or two humans, six racers total, one 120-second race. Everyone races until the bell rings with the two minutes up. One fixed top-down pixel-art view keeps both players on screen even a lap apart. Target an 18–24 second clean lap. Auto-accelerate so a new player can concentrate on steering. Velocity takes a moment to follow the sled’s heading. Braking tightens turns. Deep snow costs speed and the outer banks guide a wayward sled back onto the course. Sleds can pass through each other so nobody gets pinned.
 
 ## Clocktower Common
 Start on the lower straight facing left, under a brass bell. A wide left-side sweeper climbs between dark firs. The top straight passes a toy workshop with amber windows and the first mystery present. The track curves down around the pond on the right, then rejoins the clocktower straight. Keep turns wide enough for three sleds. At the pond put a chevron boost strip on the inside exit and three candy discs on the longer outside line. Both routes cross the same sector gate. Tune until the strip is faster on this corner but the wide line can fund a pass farther down the straight.

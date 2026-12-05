@@ -264,7 +264,8 @@ export class AudioBus {
   }
 
   bell(): void {
-    // Midnight bell: layered partials with a long decay.
+    // Race bell: layered partials with a long decay, rung when the two
+    // minutes are up.
     this.tone(660, 1.6, 'sine', 0.4);
     this.tone(1320, 1.2, 'sine', 0.18);
     this.tone(1980, 0.8, 'sine', 0.08);

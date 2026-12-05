@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Six sleds, one frozen millpond, two minutes to midnight.",
+  "description": "Six sleds, one frozen millpond, two minutes on the clock.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

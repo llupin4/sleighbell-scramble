@@ -235,8 +235,9 @@ function makeClocktower(): THREE.Group {
   );
   face.position.set(0, ws(38), ws(7.2));
   // Hands pivot at the face centre (geometry offset so the origin is the
-  // pivot); the renderer drives them from the race clock so the tower shows
-  // the real time remaining — two minutes to midnight at the bell.
+  // pivot); the renderer drives them from the race clock as a countdown:
+  // the minute hand turns once per race minute, meeting the hour hand on
+  // the bell when the two minutes are up.
   const handMat = new THREE.MeshBasicMaterial({ color: 0x2a1608 });
   const minute = makeHand(ws(3.4), ws(0.5), handMat);
   const hour = makeHand(ws(2.3), ws(0.65), handMat);

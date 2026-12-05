@@ -15,7 +15,7 @@ import { ChaseCam } from './chase';
 import { interpRacer } from './three/racers3d';
 import { characterById } from '../game/roster';
 import { drawSledSprite, PALETTE } from './scene';
-import { drawHudBar, drawCountdown, drawMidnight } from './hud';
+import { drawHudBar, drawCountdown, drawBellBanner } from './hud';
 import { buildCourse, buildSky, buildLights, type CourseRefs } from './three/course';
 import { RacerSprites, PuffClouds } from './three/racers3d';
 import { makeCharacterSprites, type FrameName } from './three/spriteart';
@@ -25,7 +25,7 @@ import { chasePose, CAM3D } from './three/camera3d';
 export interface DrawState {
   /** Wall-clock seconds for idle animations. */
   now: number;
-  /** Seconds since the bell, for the midnight banner. */
+  /** Seconds since the bell, for the time's-up banner. */
   sinceBell: number | null;
   /**
    * Render interpolation: fraction (0..1) of one sim step into the current
@@ -239,13 +239,14 @@ export class Renderer {
     // Boost strip pulse: legible against the snow, strongest contrast stays
     // on the riders and the race decision.
     this.course.boostMat.opacity = 0.55 + 0.35 * Math.sin(now * 8);
-    // The tower shows the race clock: the bell is two minutes to midnight,
-    // so the hands start nearly together and converge on 12 as time runs out.
+    // The tower is a plain countdown dial: the minute hand makes one turn
+    // per race minute and the hour hand a slow second sweep, so the hands
+    // separate as the two minutes run down and land together on the bell.
     const elapsed = RACE.duration - sim.timeLeft;
-    const minutes = 58 + elapsed / 60;
+    const minutes = elapsed / 60;
     // Viewed from the south the dial runs clockwise, which is negative z.
-    this.course.clock.minute.rotation.z = -((minutes / 60) * Math.PI * 2);
-    this.course.clock.hour.rotation.z = -(((11 + minutes / 60) / 12) * Math.PI * 2);
+    this.course.clock.minute.rotation.z = -((minutes % 1) * Math.PI * 2);
+    this.course.clock.hour.rotation.z = -((minutes / 2) * Math.PI * 2);
     // Pickups follow the sim's respawn state; discs spin and bob. Sim spots
     // are built in track order (candy first, then presents), so indices align.
     this.course.spots.forEach(({ mesh, spot }, i) => {
@@ -275,7 +276,7 @@ export class Renderer {
       ctx.fillRect(rects[0].w, 0, SPLIT_GAP, this.cssH);
     }
     if (sim.phase === 'countdown') drawCountdown(ctx, this.cssW, this.cssH, sim);
-    if (state.sinceBell !== null) drawMidnight(ctx, this.cssW, this.cssH, state.sinceBell);
+    if (state.sinceBell !== null) drawBellBanner(ctx, this.cssW, this.cssH, state.sinceBell);
   }
 }
 

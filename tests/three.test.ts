@@ -13,7 +13,7 @@ import { buildCourse, buildSky, buildLights } from '../src/render/three/course';
 import { chasePose, CAM3D } from '../src/render/three/camera3d';
 import { pickFrame, interpRacer, rear34Variant } from '../src/render/three/racers3d';
 import { splitRects } from '../src/render/renderer';
-import { drawHudBar, drawCountdown, drawMidnight } from '../src/render/hud';
+import { drawHudBar, drawCountdown, drawBellBanner } from '../src/render/hud';
 import { wx, wz, ws } from '../src/render/three/convert';
 import { ChaseCam } from '../src/render/chase';
 import { SIM } from '../src/game/constants';
@@ -336,7 +336,7 @@ describe('HUD overlay', () => {
     expect(ctx.badArgs).toBe(0);
   });
 
-  it('draws the countdown and midnight banners without NaN', () => {
+  it('draws the countdown and bell banners without NaN', () => {
     const sim = makeSim(1);
     sim.phase = 'countdown';
     sim.countdownLeft = 1.4;
@@ -347,9 +347,9 @@ describe('HUD overlay', () => {
     expect(texts).toContain('2');
 
     const ctx2 = makeStubCtx();
-    drawMidnight(ctx2, 640, 360, 0.5);
+    drawBellBanner(ctx2, 640, 360, 0.5);
     const texts2 = ctx2.calls.filter((c) => c.op === 'fillText' && c.style).map((c) => c.style!);
-    expect(texts2).toContain('MIDNIGHT!');
+    expect(texts2).toContain("TIME'S UP!");
     expect(ctx2.badArgs).toBe(0);
   });
 });
