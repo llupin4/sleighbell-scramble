@@ -7,14 +7,16 @@ import { loadScores, browserStore, sortScores, type ScoreRecord } from './game/s
 import { SCORE } from './game/constants';
 import { drawPortrait } from './render/renderer';
 import { CREATOR } from './config';
+import type { TimeOfDay, Weather } from './render/three/conditions';
 
 export type Screen =
-  | 'title' | 'mode' | 'deal' | 'controls'
+  | 'title' | 'mode' | 'conditions' | 'deal' | 'controls'
   | 'results' | 'scores' | 'about' | 'paused' | 'none';
 
 export interface UiCallbacks {
   onNewGame(): void;
   onMode(mode: 'solo' | 'coop'): void;
+  onConditions(time: TimeOfDay, weather: Weather): void;
   onDealPick(id: string): void;
   onStart(): void;
   onRematch(): void;
@@ -28,6 +30,9 @@ export interface UiCallbacks {
 
 export class Ui {
   private toastTimer: number | undefined;
+  /** Conditions picks; the night pond is the default look. */
+  private selTime: TimeOfDay = 'night';
+  private selWeather: Weather = 'clear';
 
   constructor(
     private root: HTMLElement,
@@ -44,6 +49,7 @@ export class Ui {
     switch (screen) {
       case 'title': this.title(panel); break;
       case 'mode': this.mode(panel); break;
+      case 'conditions': this.conditions(panel); break;
       case 'controls': this.controls(panel); break;
       case 'scores': this.scores(panel); break;
       case 'about': this.about(panel); break;
@@ -132,6 +138,47 @@ export class Ui {
     button(btns, 'Two Players', () => this.cb.onMode('coop'));
     button(btns, 'Back', () => this.cb.onBack());
     txt(panel, 'p', 'hint', 'Six racers. One 120-second race. The bell rings when the two minutes are up.');
+  }
+
+  /** Time of day and weather for Clocktower Common; any combination. */
+  private conditions(panel: HTMLElement): void {
+    txt(panel, 'h1', null, 'CONDITIONS');
+    txt(panel, 'p', 'tagline', 'Pick the light and the weather for your race.');
+
+    const timeRow = el('div', 'btn-row');
+    panel.appendChild(timeRow);
+    const timeLabels: Array<[TimeOfDay, string]> = [
+      ['morning', 'Morning — low sun, long shadows'],
+      ['noon', 'Noon — bright snow'],
+      ['dusk', 'Dusk — fir tops catch the light'],
+      ['night', 'Night — workshop windows aglow'],
+    ];
+    for (const [t, label] of timeLabels) {
+      button(timeRow, label, () => {
+        this.selTime = t;
+        this.show('conditions');
+      }, t === this.selTime ? 'primary' : '');
+    }
+
+    const weatherRow = el('div', 'btn-row');
+    panel.appendChild(weatherRow);
+    const weatherLabels: Array<[Weather, string]> = [
+      ['clear', 'Clear'],
+      ['lightsnow', 'Light snow'],
+      ['blizzard', 'Blizzard'],
+    ];
+    for (const [w, label] of weatherLabels) {
+      button(weatherRow, label, () => {
+        this.selWeather = w;
+        this.show('conditions');
+      }, w === this.selWeather ? 'primary' : '');
+    }
+
+    txt(panel, 'p', 'hint', 'Any weather can occur at any time of day. In a blizzard the far bank fades, but the peppermints and boost strip stay in view.');
+    const btns = el('div', 'btn-row');
+    panel.appendChild(btns);
+    button(btns, 'To the Grid', () => this.cb.onConditions(this.selTime, this.selWeather), 'primary');
+    button(btns, 'Back', () => this.cb.onBack());
   }
 
   private controls(panel: HTMLElement): void {

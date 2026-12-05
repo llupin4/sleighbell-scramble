@@ -17,6 +17,9 @@ import { characterById } from '../game/roster';
 import { drawSledSprite, PALETTE } from './scene';
 import { drawHudBar, drawCountdown, drawBellBanner } from './hud';
 import { buildCourse, buildSky, buildLights, type CourseRefs } from './three/course';
+import {
+  TIME_PRESETS, WEATHER_PRESETS, Snowfall, type TimeOfDay, type Weather,
+} from './three/conditions';
 import { RacerSprites, PuffClouds } from './three/racers3d';
 import { makeCharacterSprites, type FrameName } from './three/spriteart';
 import { CharacterArt, DRAWN_ART_CHARACTERS } from './three/character-art';
@@ -61,6 +64,10 @@ export class Renderer {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private course: CourseRefs;
+  private sky: THREE.Group;
+  private lights: THREE.Group;
+  private snow = new Snowfall();
+  private lastNow = -1;
   private sprites: RacerSprites;
   private puffs: PuffClouds;
   private views: View[] = [];
@@ -93,7 +100,9 @@ export class Renderer {
     this.scene.background = new THREE.Color(0x0d1128);
     this.scene.fog = new THREE.Fog(0x0d1128, 140, 460);
     this.course = buildCourse(track);
-    this.scene.add(this.course.group, buildSky(), buildLights());
+    this.sky = buildSky();
+    this.lights = buildLights();
+    this.scene.add(this.course.group, this.sky, this.lights, this.snow.points);
     this.sprites = new RacerSprites(this.scene);
     this.puffs = new PuffClouds(this.scene);
     for (const id of DRAWN_ART_CHARACTERS) {
@@ -104,6 +113,8 @@ export class Renderer {
       art.load();
       this.charArt.set(id, art);
     }
+    // Default look: the night pond. Game.startRace applies the player's pick.
+    this.applyConditions('night', 'clear');
     this.resize();
   }
 
@@ -235,7 +246,44 @@ export class Renderer {
     this.drawHud(sim, humans, state);
   }
 
+  /**
+   * Apply a time of day and a weather. The two are independent: lighting
+   * comes from the time preset, fog reach and snow from the weather preset.
+   */
+  applyConditions(time: TimeOfDay, weather: Weather): void {
+    const t = TIME_PRESETS[time];
+    const w = WEATHER_PRESETS[weather];
+    (this.scene.background as THREE.Color).set(t.bg);
+    const fog = this.scene.fog as THREE.Fog;
+    fog.color.set(t.bg);
+    fog.near = w.fogNear;
+    fog.far = w.fogFar;
+    const { hemi, key } = this.lights.userData.lights as {
+      hemi: THREE.HemisphereLight; key: THREE.DirectionalLight;
+    };
+    hemi.color.set(t.hemiSky);
+    hemi.groundColor.set(t.hemiGround);
+    hemi.intensity = t.hemiIntensity;
+    key.color.set(t.keyColor);
+    key.intensity = t.keyIntensity;
+    key.position.set(t.keyPos[0], t.keyPos[1], t.keyPos[2]);
+    const sky = this.sky.userData.sky as { moon: THREE.Object3D; sun: THREE.Object3D; stars: THREE.Object3D };
+    sky.sun.visible = t.sun;
+    sky.moon.visible = t.moon;
+    sky.stars.visible = t.stars;
+    this.course.windows.color.set(t.windowColor);
+    this.course.firs.low.color.set(t.firLow);
+    this.course.firs.top.color.set(t.firTop);
+    this.snow.setWeather(weather);
+  }
+
   private updateWorld(sim: Sim, now: number, alpha: number): void {
+    // Snow follows the first viewport's camera; dt is clamped so a stall
+    // cannot teleport the flurries past the wrap box.
+    const dt = this.lastNow < 0 ? 1 / 60 : Math.min(0.1, now - this.lastNow);
+    this.lastNow = now;
+    const cam = this.views[0]?.cam;
+    if (cam) this.snow.update(dt, cam.position);
     // Boost strip pulse: legible against the snow, strongest contrast stays
     // on the riders and the race decision.
     this.course.boostMat.opacity = 0.55 + 0.35 * Math.sin(now * 8);

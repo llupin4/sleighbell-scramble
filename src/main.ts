@@ -10,6 +10,7 @@ import { AudioBus } from './audio';
 import { Renderer } from './render/renderer';
 import { Ui, type Screen } from './ui';
 import { dealCards, shuffle, ROSTER, type Character } from './game/roster';
+import type { TimeOfDay, Weather } from './render/three/conditions';
 import { newRaceId, saveScore, browserStore } from './game/scores';
 
 const track = new Track();
@@ -19,6 +20,9 @@ const toastEl = document.getElementById('toast') as HTMLElement;
 
 class Game {
   private mode: 'solo' | 'coop' = 'solo';
+  /** Clocktower Common conditions; the night pond is the default look. */
+  private timeOfDay: TimeOfDay = 'night';
+  private weather: Weather = 'clear';
   private screen: Screen = 'title';
   private backStack: Screen[] = [];
 
@@ -63,6 +67,11 @@ class Game {
       onNewGame: () => this.open('mode'),
       onMode: (m) => {
         this.mode = m;
+        this.open('conditions');
+      },
+      onConditions: (time, weather) => {
+        this.timeOfDay = time;
+        this.weather = weather;
         this.startDeal();
       },
       onDealPick: (id) => this.dealPick(id),
@@ -158,6 +167,7 @@ class Game {
   private startRace(): void {
     this.raceId = newRaceId();
     this.sim = new Sim(track, this.lineup);
+    this.renderer?.applyConditions(this.timeOfDay, this.weather);
     this.paused = false;
     this.sinceBell = null;
     this.resultsShown = false;

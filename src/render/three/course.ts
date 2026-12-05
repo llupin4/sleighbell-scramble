@@ -51,6 +51,10 @@ export interface CourseRefs {
   trees: THREE.Group;
   /** Clocktower hands, driven by the race clock each frame. */
   clock: { minute: THREE.Object3D; hour: THREE.Object3D };
+  /** Workshop window material: the conditions preset brightens it at night. */
+  windows: THREE.MeshBasicMaterial;
+  /** Shared fir materials: the conditions preset re-tints the forest. */
+  firs: { low: THREE.MeshLambertMaterial; top: THREE.MeshLambertMaterial };
 }
 
 const COLORS = {
@@ -153,22 +157,27 @@ function ribbon(
 }
 
 /** One fir: trunk + two stacked cones, optionally snow-capped. */
-function makeTree(size: number): THREE.Group {
+function makeTree(
+  size: number,
+  mats: { trunk: THREE.MeshLambertMaterial; low: THREE.MeshLambertMaterial; top: THREE.MeshLambertMaterial },
+): THREE.Group {
   const g = new THREE.Group();
   const h = ws(size) * 1.6; // logical px → units, a bit taller than drawn
+  // Materials are shared across every tree: one tint change re-lights the
+  // whole forest for the time of day.
   const trunk = new THREE.Mesh(
     new THREE.CylinderGeometry(ws(0.9), ws(1.1), h * 0.18, 5),
-    new THREE.MeshLambertMaterial({ color: COLORS.trunk }),
+    mats.trunk,
   );
   trunk.position.y = h * 0.09;
   const low = new THREE.Mesh(
     new THREE.ConeGeometry(ws(size) * 0.62, h * 0.62, 7),
-    new THREE.MeshLambertMaterial({ color: COLORS.fir }),
+    mats.low,
   );
   low.position.y = h * 0.18 + h * 0.31;
   const top = new THREE.Mesh(
     new THREE.ConeGeometry(ws(size) * 0.4, h * 0.5, 7),
-    new THREE.MeshLambertMaterial({ color: COLORS.firLight }),
+    mats.top,
   );
   top.position.y = h * 0.18 + h * 0.62 + h * 0.2;
   for (const m of [trunk, low, top]) m.castShadow = true;
@@ -279,6 +288,8 @@ function makeWorkshop(): THREE.Group {
     g.add(win);
   }
   g.add(wall, roof);
+  // Exposed so the conditions preset can brighten the windows at night.
+  g.userData.windows = winMat;
   return g;
 }
 
@@ -384,10 +395,16 @@ export function buildCourse(track: Track): CourseRefs {
     }
   }
 
-  // Firs in a few distinct silhouettes, kept outside the banks.
+  // Firs in a few distinct silhouettes, kept outside the banks. Shared
+  // materials so the conditions preset can re-tint the forest at once.
+  const treeMats = {
+    trunk: new THREE.MeshLambertMaterial({ color: COLORS.trunk }),
+    low: new THREE.MeshLambertMaterial({ color: COLORS.fir }),
+    top: new THREE.MeshLambertMaterial({ color: COLORS.firLight }),
+  };
   const trees = new THREE.Group();
   for (const t of makeTrees(track)) {
-    const tree = makeTree(t.size);
+    const tree = makeTree(t.size, treeMats);
     const f = frame(track, t.s);
     tree.position.set(f.x + f.nx * ws(t.lat), 0, f.z + f.nz * ws(t.lat));
     tree.rotation.y = (t.s * 0.7) % (Math.PI * 2);
@@ -519,10 +536,18 @@ export function buildCourse(track: Track): CourseRefs {
     spots.push({ mesh, spot, kind: 'present' });
   }
 
-  return { group, boostMat, spots, trees, clock };
+  return {
+    group, boostMat, spots, trees, clock,
+    windows: workshop.userData.windows,
+    firs: { low: treeMats.low, top: treeMats.top },
+  };
 }
 
-/** Night sky: gradient-less backdrop, a moon disc and a sparse star field. */
+/**
+ * Sky bodies: a moon disc, a sparse star field and a warm sun disc. The
+ * conditions preset flips visibility; refs hang off userData so the
+ * function still returns a plain Group for the headless tests.
+ */
 export function buildSky(): THREE.Group {
   const g = new THREE.Group();
   const moon = new THREE.Mesh(
@@ -531,7 +556,14 @@ export function buildSky(): THREE.Group {
   );
   moon.position.set(-140, 95, -260);
   moon.lookAt(0, 0, 0);
-  g.add(moon);
+  // A pale warm disc on the opposite side for the daytime presets.
+  const sun = new THREE.Mesh(
+    new THREE.CircleGeometry(11, 24),
+    new THREE.MeshBasicMaterial({ color: 0xfff0c8, fog: false }),
+  );
+  sun.position.set(120, 130, -240);
+  sun.lookAt(0, 0, 0);
+  g.add(moon, sun);
   const rng = seededRng(1225);
   const pts: number[] = [];
   for (let i = 0; i < 220; i++) {
@@ -542,23 +574,27 @@ export function buildSky(): THREE.Group {
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-  g.add(new THREE.Points(geo, new THREE.PointsMaterial({
+  const stars = new THREE.Points(geo, new THREE.PointsMaterial({
     color: 0xf2f4ff, size: 1.6, sizeAttenuation: false, fog: false,
-  })));
+  }));
+  g.add(stars);
+  g.userData.sky = { moon, sun, stars };
   return g;
 }
 
-/** One moonlight + one soft fill: consistent shadows, quiet snow. */
+/** One key light (sun or moon) + one soft fill: consistent shadows, quiet snow.
+ * Refs hang off userData; the conditions preset retints and repositions them. */
 export function buildLights(): THREE.Group {
   const g = new THREE.Group();
   const hemi = new THREE.HemisphereLight(0x39406e, 0x141830, 0.85);
-  const moonlight = new THREE.DirectionalLight(0xbfd2ff, 1.1);
-  moonlight.position.set(-60, 90, -70);
-  moonlight.castShadow = true;
-  moonlight.shadow.mapSize.set(2048, 2048);
-  const cam = moonlight.shadow.camera;
+  const key = new THREE.DirectionalLight(0xbfd2ff, 1.1);
+  key.position.set(-60, 90, -70);
+  key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048);
+  const cam = key.shadow.camera;
   cam.left = -160; cam.right = 160; cam.top = 160; cam.bottom = -160;
   cam.near = 10; cam.far = 400;
-  g.add(hemi, moonlight);
+  g.add(hemi, key);
+  g.userData.lights = { hemi, key };
   return g;
 }
