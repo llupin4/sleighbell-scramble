@@ -259,6 +259,68 @@ export class AudioBus {
     }
   }
 
+  /**
+   * Victory screen: the same public-domain chorus played brighter — faster
+   * tempo, a harmony line a major third above, a walking bass and sleigh
+   * bells on every eighth — after a short bell fanfare announces the screen.
+   */
+  private victoryTimer: number | null = null;
+  private victoryStep = 0;
+  private victoryNextAt = 0;
+
+  private static readonly VICTORY_STEP = 0.185; // seconds per eighth (~162bpm)
+
+  startVictory(): void {
+    if (!this.ctx || this.victoryTimer !== null) return;
+    // Bell fanfare: C major arpeggio, two octaves of partials on the top.
+    [523, 659, 784, 1047].forEach((f, i) => {
+      this.tone(f, 0.5, 'triangle', 0.12, i * 0.09);
+      this.tone(f * 2, 0.3, 'sine', 0.04, i * 0.09);
+    });
+    this.victoryStep = 0;
+    this.victoryNextAt = this.ctx.currentTime + 0.55;
+    this.victoryTimer = window.setInterval(() => this.scheduleVictory(), 90);
+  }
+
+  stopVictory(): void {
+    if (this.victoryTimer !== null) {
+      clearInterval(this.victoryTimer);
+      this.victoryTimer = null;
+    }
+  }
+
+  private scheduleVictory(): void {
+    if (!this.ctx) return;
+    const STEP = AudioBus.VICTORY_STEP;
+    // Catch up (or skip) if the tab was throttled; never burst old notes.
+    if (this.victoryNextAt < this.ctx.currentTime - 0.5) {
+      this.victoryNextAt = this.ctx.currentTime + 0.05;
+    }
+    while (this.victoryNextAt < this.ctx.currentTime + 0.35) {
+      this.playVictoryStep(this.victoryStep, this.victoryNextAt - this.ctx.currentTime);
+      this.victoryNextAt += STEP;
+      this.victoryStep = (this.victoryStep + 1) % 32;
+    }
+  }
+
+  private playVictoryStep(step: number, when: number): void {
+    if (this.muted) return;
+    const note = AudioBus.MELODY[step];
+    if (note > 0) {
+      this.tone(note, 0.16, 'triangle', 0.08, when);
+      // Harmony a major third above keeps the chorus from sounding solo.
+      this.tone(note * 1.26, 0.16, 'triangle', 0.035, when + 0.005);
+    }
+    // Sleigh bells: tick every eighth, brighter on the beat.
+    this.noiseBurst(0.06, step % 2 === 0 ? 0.04 : 0.022, 'highpass', 5200, 5200, when, 2);
+    // Walking bass: root on beats 1 and 3, fifth under the back of each bar.
+    if (step % 4 === 0) {
+      const roots = [131, 131, 98, 131];
+      const bar = Math.floor(step / 8) % roots.length;
+      this.tone(step % 8 === 4 ? roots[bar] * 1.5 : roots[bar], 0.17, 'triangle', 0.06, when);
+    }
+  }
+
   lap(): void {
     this.tone(1047, 0.1, 'triangle', 0.22);
   }

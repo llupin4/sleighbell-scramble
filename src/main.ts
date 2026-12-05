@@ -128,6 +128,7 @@ class Game {
   }
 
   private toMenu(): void {
+    this.audio.stopVictory();
     this.sim = null;
     this.startAttract();
     this.audio.stopMusic();
@@ -178,6 +179,7 @@ class Game {
   }
 
   private startRace(): void {
+    this.audio.stopVictory();
     this.attractSim = null;
     this.renderer?.setAttract(false);
     this.raceId = newRaceId();
@@ -247,6 +249,7 @@ class Game {
           this.resultsShown = true;
           this.screen = 'results';
           this.ui.showResults(sim.results);
+          this.audio.startVictory();
         }
       }
     } else if (!sim && this.attractSim) {
