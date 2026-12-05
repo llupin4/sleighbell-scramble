@@ -95,13 +95,43 @@ describe('roaming coins and presents', () => {
   it('start hidden and appear on random timers inside the road', () => {
     const sim = makeSim(1, mulberry32(7));
     const dyn = sim.spots.slice(fixedCount);
-    expect(dyn.filter((s) => s.kind === 'candy')).toHaveLength(DYNAMIC.candy);
-    expect(dyn.filter((s) => s.kind === 'present')).toHaveLength(DYNAMIC.present);
+    const candy = dyn.filter((s) => s.kind === 'candy').length;
+    const present = dyn.filter((s) => s.kind === 'present').length;
+    expect(candy).toBeGreaterThanOrEqual(DYNAMIC.candy[0]);
+    expect(candy).toBeLessThanOrEqual(DYNAMIC.candy[1]);
+    expect(present).toBeGreaterThanOrEqual(DYNAMIC.present[0]);
+    expect(present).toBeLessThanOrEqual(DYNAMIC.present[1]);
     for (const s of dyn) {
       expect(s.respawnAt).toBeGreaterThan(0);
       const proj = sim.track.project(s.x, s.y, -1);
       expect(Math.abs(proj.lat)).toBeLessThanOrEqual(HALF_W - 8 + 0.001);
     }
+  });
+
+  it('roaming spots appear once their first window elapses', () => {
+    const sim = makeSim(1, mulberry32(3));
+    stepTimes(sim, Math.ceil((DYNAMIC.candyAppear[1] + 0.5) * 60));
+    const candy = sim.spots.filter((s) => s.dynamic && s.kind === 'candy');
+    expect(candy.every((s) => s.respawnAt < 0)).toBe(true);
+  });
+
+  it('rolls the roaming counts inside their ranges across seeds', () => {
+    let sawTopCandy = false;
+    let sawLowPresent = false;
+    for (let seed = 1; seed <= 24; seed++) {
+      const sim = makeSim(1, mulberry32(seed));
+      const dyn = sim.spots.slice(fixedCount);
+      const candy = dyn.filter((s) => s.kind === 'candy').length;
+      const present = dyn.filter((s) => s.kind === 'present').length;
+      expect(candy).toBeGreaterThanOrEqual(DYNAMIC.candy[0]);
+      expect(candy).toBeLessThanOrEqual(DYNAMIC.candy[1]);
+      expect(present).toBeGreaterThanOrEqual(DYNAMIC.present[0]);
+      expect(present).toBeLessThanOrEqual(DYNAMIC.present[1]);
+      sawTopCandy ||= candy === DYNAMIC.candy[1];
+      sawLowPresent ||= present === DYNAMIC.present[0];
+    }
+    expect(sawTopCandy).toBe(true);
+    expect(sawLowPresent).toBe(true);
   });
 
   it('a collected roaming coin returns somewhere else', () => {

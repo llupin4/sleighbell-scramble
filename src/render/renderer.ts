@@ -19,7 +19,6 @@ import { drawSledSprite, PALETTE } from './scene';
 import { drawHudBar, drawCountdown, drawBellBanner, drawItemToast, hudScale } from './hud';
 import { drawMinimap } from './minimap';
 import { buildCourse, buildSky, buildLights, yawToCamera, makePickupMesh, type CourseRefs } from './three/course';
-import { DYNAMIC } from '../game/constants';
 import {
   TIME_PRESETS, WEATHER_PRESETS, Snowfall, type TimeOfDay, type Weather,
 } from './three/conditions';
@@ -76,6 +75,7 @@ export class Renderer {
   private lastItem: Array<string | null> = [];
   /** Billboards for the sim's roaming spots, matched by index. */
   private dynamicMeshes: THREE.Mesh[] = [];
+  private dynamicKinds: ('candy' | 'present')[] = [];
   private sprites: RacerSprites;
   private puffs: PuffClouds;
   private views: View[] = [];
@@ -111,10 +111,9 @@ export class Renderer {
     this.sky = buildSky();
     this.lights = buildLights();
     this.scene.add(this.course.group, this.sky, this.lights, this.snow.points);
-    // Roaming coins and presents get their own billboard pool; the sim owns
-    // where they are, the renderer only draws them.
-    for (let i = 0; i < DYNAMIC.candy; i++) this.addDynamicMesh('candy');
-    for (let i = 0; i < DYNAMIC.present; i++) this.addDynamicMesh('present');
+    // Roaming coins and presents get their own billboard pool, rebuilt per
+    // race in ensureDynamicPool: the sim owns where they are and how many
+    // roam, the renderer only draws them.
     this.sprites = new RacerSprites(this.scene);
     this.puffs = new PuffClouds(this.scene);
     for (const id of DRAWN_ART_CHARACTERS) {
@@ -293,6 +292,32 @@ export class Renderer {
     this.snow.setWeather(weather);
   }
 
+  /**
+   * Match the billboard pool to the sim's roaming spots. Race counts are
+   * random per race, so the pool is rebuilt whenever the kinds differ; the
+   * sim lists dynamic candy first, then presents, which the pool follows.
+   */
+  private ensureDynamicPool(sim: Sim): void {
+    const want: ('candy' | 'present')[] = [];
+    for (const s of sim.spots) if (s.dynamic) want.push(s.kind);
+    if (
+      want.length === this.dynamicKinds.length &&
+      want.every((kind, i) => kind === this.dynamicKinds[i])
+    ) {
+      return;
+    }
+    for (const mesh of this.dynamicMeshes) {
+      this.scene.remove(mesh);
+      mesh.geometry.dispose();
+      const mat = mesh.material as THREE.MeshBasicMaterial;
+      mat.map?.dispose();
+      mat.dispose();
+    }
+    this.dynamicMeshes = [];
+    this.dynamicKinds = want;
+    for (const kind of want) this.addDynamicMesh(kind);
+  }
+
   private addDynamicMesh(kind: 'candy' | 'present'): void {
     const mesh = makePickupMesh(kind);
     mesh.userData.baseY = kind === 'candy' ? ws(4.6) : ws(4.5);
@@ -333,6 +358,7 @@ export class Renderer {
     });
     // Roaming spots: hidden until their appear timer, then parked at the
     // sim's random place and bobbing like the fixed discs.
+    this.ensureDynamicPool(sim);
     this.dynamicMeshes.forEach((mesh, k) => {
       const spot = sim.spots[fixedCount + k];
       const available = !!spot && spot.respawnAt < 0;

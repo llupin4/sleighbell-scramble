@@ -78,10 +78,10 @@ export const PRESENT = {
  * the same twice. The fixed sweeper peppermints and workshop present stay.
  */
 export const DYNAMIC = {
-  /** Simultaneous roaming coins. */
-  candy: 3,
-  /** Simultaneous roaming presents. */
-  present: 1,
+  /** Roaming coins per race, an inclusive random range. */
+  candy: [6, 10] as const,
+  /** Roaming powerups per race, an inclusive random range. */
+  present: [2, 3] as const,
   /** Seconds before a roaming coin first appears (initial window). */
   candyAppear: [2, 8] as const,
   /** Seconds before a roaming present first appears. */

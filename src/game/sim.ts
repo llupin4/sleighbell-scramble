@@ -153,13 +153,26 @@ export class Sim {
     for (const p of track.presentSpots) this.spots.push({ kind: 'present', x: p.x, y: p.y, respawnAt: -1 });
     // Roaming coins and presents: hidden at the gun, they appear at random
     // places on random timers and move again after every collection.
-    for (let i = 0; i < DYNAMIC.candy; i++) this.spots.push(this.newDynamicSpot('candy'));
-    for (let i = 0; i < DYNAMIC.present; i++) this.spots.push(this.newDynamicSpot('present'));
+    // How many roam is itself random, inside the DYNAMIC ranges.
+    for (let i = 0, n = this.pickCount(DYNAMIC.candy); i < n; i++) {
+      this.spots.push(this.newDynamicSpot('candy'));
+    }
+    for (let i = 0, n = this.pickCount(DYNAMIC.present); i < n; i++) {
+      this.spots.push(this.newDynamicSpot('present'));
+    }
+  }
+
+  /** Inclusive random integer from a range, drawn from the sim rng. */
+  private pickCount([lo, hi]: readonly [number, number]): number {
+    return lo + Math.floor(this.rng() * (hi - lo + 1));
   }
 
   private newDynamicSpot(kind: 'candy' | 'present'): SpotState {
     const spot: SpotState = { kind, x: 0, y: 0, respawnAt: 0, dynamic: true };
     this.relocateDynamicSpot(spot);
+    // Hidden until the first random appear window elapses.
+    const [lo, hi] = kind === 'candy' ? DYNAMIC.candyAppear : DYNAMIC.presentAppear;
+    spot.respawnAt = this.time + lo + this.rng() * (hi - lo);
     return spot;
   }
 
@@ -171,8 +184,6 @@ export class Sim {
     const lat = (this.rng() * 2 - 1) * (HALF_W - 8);
     spot.x = sm.x + sm.nx * lat;
     spot.y = sm.y + sm.ny * lat;
-    const [lo, hi] = spot.kind === 'candy' ? DYNAMIC.candyAppear : DYNAMIC.presentAppear;
-    spot.respawnAt = this.time + lo + this.rng() * (hi - lo);
   }
 
   private setupGrid(configs: RacerConfig[]) {
@@ -491,8 +502,10 @@ export class Sim {
   private stepSpots(): void {
     for (const spot of this.spots) {
       if (spot.respawnAt < 0 || this.time < spot.respawnAt) continue;
+      // The appear timer elapsed: roaming spots move to a new random place
+      // on the way to becoming available; fixed spots simply return.
       if (spot.dynamic) this.relocateDynamicSpot(spot);
-      else spot.respawnAt = -1;
+      spot.respawnAt = -1;
     }
   }
 
