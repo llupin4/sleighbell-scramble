@@ -161,29 +161,35 @@ code (a spline-bend tolerance and an inverted near/far screen-y check); one
 art fix after inspecting captures (the workshop landmark was wall-sized at
 chase distances, so it moved further off course and shrank).
 
-## Unavailable evidence (no fabrications)
+## Browser verification (added after handoff)
 
-- **No browser in this environment** (no Chromium/Firefox, no Playwright or
-  Puppeteer, npm registry returns 403), so the live acceptance route — real
-  keyboard input, HUD legibility, console errors, pause-during-boost, tab
-  switch, results/rematch/Highscores in a real browser — is unverified.
-- **Frame-time comparison** (median/p95, solo vs two-player) unavailable for
-  the same reason.
+Playwright (npx cache, chromium 1255 / Chrome for Testing 159) drove the
+built game (`vite preview`) with real keyboard events
+(`captures/browser-playtest.cjs`, artifacts in `captures/browser/`,
+full log in `captures/browser/result.json`):
+
+- Menu → New Game → Solo → card pick → Start Race: reached `racing`,
+  clock 1:59, HUD legible in screenshots.
+- Hold `A` 0.7 s: heading rotated ≈ −2.1 rad, speed dropped 56 → 25, sled
+  visibly drifting on the bank with skid lines; camera yaw followed.
+- Hold `D` 0.9 s: heading rotated back ≈ +2.7 rad; camera tracked.
+- `W` (boost/candy key): no errors. `Escape`: PAUSED overlay with
+  Resume/Quit; resumed cleanly.
+- **Zero console errors, warnings or page errors** across the whole run.
+- Still unverified in-browser: two-player split-screen session, tab-switch
+  pause, finish/results/rematch/Highscores flow, frame-time medians/p95.
 - **llama-server timing table** (median/peak decode, prefill rates, cache
   hits): the session has no access to the server log; cells stay open for the
   operator. Harness facts available from the environment: Pi on
   `llama-server`, `unsloth/Qwen4-35B-A3B-GGUF` UD-Q4_K_XL two-shard, session
   started 2026-12-04T22:29:22Z.
-- Capture frames carry no text: the rasterizer has no font renderer, so HUD
-  lettering is verified only by unit assertions on the recorded calls.
 
 ## Human follow-ups
 
-1. `npm run dev`, then the acceptance route from the milestone: wide pass
-   (three peppermints) vs tight pass (inside strip) at the pond; pass a
-   rival; reach the finish seam; ride an outer bank and recover; Two Players
-   with both views, pause during a boost, finish, refresh, inspect both
-   Highscores and rematch.
+1. `npm run dev`, then the remaining acceptance route from the milestone:
+   wide pass (three peppermints) vs tight pass (inside strip) at the pond;
+   pass a rival; reach the finish seam; Two Players with both views; tab
+   switch; finish, refresh, inspect Highscores and rematch.
 2. Judge the A/B pair `captures/chase-pond-approach.bmp` vs
    `captures/baseline-pond-approach.bmp`: can you identify the rider, choose
    either route in time, and read the turn direction before steering?
