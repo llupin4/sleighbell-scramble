@@ -5,6 +5,7 @@
 import { Track, segmentsCross, HALF_W, BANK } from './track';
 import {
   SIM, RACE, SLED, BOOST, CANDY, PRESENT, PUFF, SHIELD, BOT, SCORE, COLLIDE,
+  DYNAMIC,
 } from './constants';
 
 export type Phase = 'countdown' | 'racing' | 'finished';
@@ -91,6 +92,8 @@ export interface SpotState {
   y: number;
   /** Race time when it respawns; -1 while available. */
   respawnAt: number;
+  /** Roaming spots relocate to a new random place on respawn. */
+  dynamic?: boolean;
 }
 
 export type SimEvent =
@@ -148,6 +151,28 @@ export class Sim {
     this.setupGrid(configs);
     for (const c of track.candySpots) this.spots.push({ kind: 'candy', x: c.x, y: c.y, respawnAt: -1 });
     for (const p of track.presentSpots) this.spots.push({ kind: 'present', x: p.x, y: p.y, respawnAt: -1 });
+    // Roaming coins and presents: hidden at the gun, they appear at random
+    // places on random timers and move again after every collection.
+    for (let i = 0; i < DYNAMIC.candy; i++) this.spots.push(this.newDynamicSpot('candy'));
+    for (let i = 0; i < DYNAMIC.present; i++) this.spots.push(this.newDynamicSpot('present'));
+  }
+
+  private newDynamicSpot(kind: 'candy' | 'present'): SpotState {
+    const spot: SpotState = { kind, x: 0, y: 0, respawnAt: 0, dynamic: true };
+    this.relocateDynamicSpot(spot);
+    return spot;
+  }
+
+  /** Put a roaming spot at a random on-course place with a random delay. */
+  private relocateDynamicSpot(spot: SpotState): void {
+    const s = this.rng() * this.track.length;
+    const sm = this.track.sampleAt(s);
+    // Stay inside the road margins so the disc is always collectable.
+    const lat = (this.rng() * 2 - 1) * (HALF_W - 8);
+    spot.x = sm.x + sm.nx * lat;
+    spot.y = sm.y + sm.ny * lat;
+    const [lo, hi] = spot.kind === 'candy' ? DYNAMIC.candyAppear : DYNAMIC.presentAppear;
+    spot.respawnAt = this.time + lo + this.rng() * (hi - lo);
   }
 
   private setupGrid(configs: RacerConfig[]) {
@@ -428,14 +453,14 @@ export class Sim {
       if (spot.kind === 'candy') {
         if (r.candy >= CANDY.cap) continue; // capped: the disc stays put
         r.candy += 1;
-        spot.respawnAt = this.time + CANDY.respawn;
+        spot.respawnAt = this.time + CANDY.respawn * this.respawnJitter();
         this.events.push({ type: 'candy', racer: r.id });
       } else {
         if (r.item) continue; // full slot leaves the present available
         const item: ItemKind = this.rng() < 0.5 ? 'puff' : 'shield';
         r.item = item;
         r.itemReadyAt = this.time + BOT.itemDelay[0] + this.rng() * (BOT.itemDelay[1] - BOT.itemDelay[0]);
-        spot.respawnAt = this.time + PRESENT.respawn;
+        spot.respawnAt = this.time + PRESENT.respawn * this.respawnJitter();
         this.events.push({ type: 'present', racer: r.id, item });
       }
     }
@@ -457,9 +482,17 @@ export class Sim {
     r.item = null;
   }
 
+  /** Random respawn spread so pickups never return in lockstep. */
+  private respawnJitter(): number {
+    const [lo, hi] = DYNAMIC.jitter;
+    return lo + this.rng() * (hi - lo);
+  }
+
   private stepSpots(): void {
     for (const spot of this.spots) {
-      if (spot.respawnAt >= 0 && this.time >= spot.respawnAt) spot.respawnAt = -1;
+      if (spot.respawnAt < 0 || this.time < spot.respawnAt) continue;
+      if (spot.dynamic) this.relocateDynamicSpot(spot);
+      else spot.respawnAt = -1;
     }
   }
 

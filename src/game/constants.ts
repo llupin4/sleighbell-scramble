@@ -72,6 +72,24 @@ export const PRESENT = {
   respawn: 4,
 };
 
+/**
+ * Extra coins and powerups that pop in at random places on the course and
+ * reappear somewhere else after a random delay, so the track never plays
+ * the same twice. The fixed sweeper peppermints and workshop present stay.
+ */
+export const DYNAMIC = {
+  /** Simultaneous roaming coins. */
+  candy: 3,
+  /** Simultaneous roaming presents. */
+  present: 1,
+  /** Seconds before a roaming coin first appears (initial window). */
+  candyAppear: [2, 8] as const,
+  /** Seconds before a roaming present first appears. */
+  presentAppear: [6, 16] as const,
+  /** Collection respawn multiplier spread, around the base respawn. */
+  jitter: [0.75, 1.5] as const,
+};
+
 export const PUFF = {
   /** Lifetime on the snow. */
   life: 3,

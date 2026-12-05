@@ -189,9 +189,10 @@ function makeTree(
 /**
  * One pickup as a flat 2D projection on a billboard plane, the same way the
  * racers are illustrated frames. Headless (no DOM) the texture is skipped
- * and the plane falls back to its solid colour.
+ * and the plane falls back to its solid colour. Exported so the renderer can
+ * build a pool of roaming pickup meshes.
  */
-function makePickupSprite(kind: 'candy' | 'present'): THREE.Mesh {
+export function makePickupMesh(kind: 'candy' | 'present'): THREE.Mesh {
   const canvas = makePickupCanvas(kind);
   const mat = new THREE.MeshBasicMaterial({
     color: canvas ? 0xffffff : (kind === 'candy' ? COLORS.candyRed : COLORS.giftRed),
@@ -518,14 +519,14 @@ export function buildCourse(track: Track): CourseRefs {
   // straight. Meshes are positioned from the same FeatureSpots the sim uses.
   const spots: CourseRefs['spots'] = [];
   for (const spot of track.candySpots) {
-    const mesh = makePickupSprite('candy');
+    const mesh = makePickupMesh('candy');
     mesh.position.set(wx(spot.x), ws(4.6), wz(spot.y));
     mesh.userData.baseY = mesh.position.y;
     group.add(mesh);
     spots.push({ mesh, spot, kind: 'candy' });
   }
   for (const spot of track.presentSpots) {
-    const mesh = makePickupSprite('present');
+    const mesh = makePickupMesh('present');
     // Plane centres sit half a box height above the snow.
     mesh.position.set(wx(spot.x), ws(4.5), wz(spot.y));
     mesh.userData.baseY = mesh.position.y;

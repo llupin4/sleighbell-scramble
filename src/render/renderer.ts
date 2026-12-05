@@ -7,6 +7,7 @@
 // letterboxed rectangle.
 
 import { VIEW_W, VIEW_H } from '../game/track';
+import { wx, wz, ws } from './three/convert';
 import { RACE } from '../game/constants';
 import type { Track } from '../game/track';
 import type { Sim, Racer } from '../game/sim';
@@ -16,7 +17,8 @@ import { interpRacer } from './three/racers3d';
 import { characterById } from '../game/roster';
 import { drawSledSprite, PALETTE } from './scene';
 import { drawHudBar, drawCountdown, drawBellBanner } from './hud';
-import { buildCourse, buildSky, buildLights, yawToCamera, type CourseRefs } from './three/course';
+import { buildCourse, buildSky, buildLights, yawToCamera, makePickupMesh, type CourseRefs } from './three/course';
+import { DYNAMIC } from '../game/constants';
 import {
   TIME_PRESETS, WEATHER_PRESETS, Snowfall, type TimeOfDay, type Weather,
 } from './three/conditions';
@@ -68,6 +70,8 @@ export class Renderer {
   private lights: THREE.Group;
   private snow = new Snowfall();
   private lastNow = -1;
+  /** Billboards for the sim's roaming spots, matched by index. */
+  private dynamicMeshes: THREE.Mesh[] = [];
   private sprites: RacerSprites;
   private puffs: PuffClouds;
   private views: View[] = [];
@@ -103,6 +107,10 @@ export class Renderer {
     this.sky = buildSky();
     this.lights = buildLights();
     this.scene.add(this.course.group, this.sky, this.lights, this.snow.points);
+    // Roaming coins and presents get their own billboard pool; the sim owns
+    // where they are, the renderer only draws them.
+    for (let i = 0; i < DYNAMIC.candy; i++) this.addDynamicMesh('candy');
+    for (let i = 0; i < DYNAMIC.present; i++) this.addDynamicMesh('present');
     this.sprites = new RacerSprites(this.scene);
     this.puffs = new PuffClouds(this.scene);
     for (const id of DRAWN_ART_CHARACTERS) {
@@ -242,6 +250,7 @@ export class Renderer {
       // Pickups are flat 2D projections: yaw them to the camera about to
       // render so neither viewport changes how a coin faces the other.
       this.course.spots.forEach(({ mesh }) => yawToCamera(mesh, view.cam));
+      this.dynamicMeshes.forEach((mesh) => yawToCamera(mesh, view.cam));
       gl.render(this.scene, view.cam);
     });
     gl.setScissorTest(false);
@@ -280,6 +289,14 @@ export class Renderer {
     this.snow.setWeather(weather);
   }
 
+  private addDynamicMesh(kind: 'candy' | 'present'): void {
+    const mesh = makePickupMesh(kind);
+    mesh.userData.baseY = kind === 'candy' ? ws(4.6) : ws(4.5);
+    mesh.visible = false;
+    this.scene.add(mesh);
+    this.dynamicMeshes.push(mesh);
+  }
+
   private updateWorld(sim: Sim, now: number, alpha: number): void {
     // Snow follows the first viewport's camera; dt is clamped so a stall
     // cannot teleport the flurries past the wrap box.
@@ -298,8 +315,9 @@ export class Renderer {
     // Viewed from the south the dial runs clockwise, which is negative z.
     this.course.clock.minute.rotation.z = -((minutes % 1) * Math.PI * 2);
     this.course.clock.hour.rotation.z = -((minutes / 2) * Math.PI * 2);
-    // Pickups follow the sim's respawn state; discs spin and bob. Sim spots
-    // are built in track order (candy first, then presents), so indices align.
+    // Fixed pickups follow the sim's respawn state. Sim spots are built in
+    // track order (candy first, then presents), so indices align.
+    const fixedCount = this.track.candySpots.length + this.track.presentSpots.length;
     this.course.spots.forEach(({ mesh, spot }, i) => {
       const simSpot = sim.spots[i];
       const available = !simSpot || simSpot.respawnAt < 0;
@@ -308,6 +326,15 @@ export class Renderer {
       // Orientation is per-camera billboarding, not a spin.
       const baseY = (mesh.userData.baseY as number) ?? mesh.position.y;
       mesh.position.y = baseY + Math.sin(now * 3 + spot.x) * 0.25;
+    });
+    // Roaming spots: hidden until their appear timer, then parked at the
+    // sim's random place and bobbing like the fixed discs.
+    this.dynamicMeshes.forEach((mesh, k) => {
+      const spot = sim.spots[fixedCount + k];
+      const available = !!spot && spot.respawnAt < 0;
+      mesh.visible = available;
+      if (!available || !spot) return;
+      mesh.position.set(wx(spot.x), (mesh.userData.baseY as number) + Math.sin(now * 3 + spot.x) * 0.25, wz(spot.y));
     });
     this.sprites.update(sim, alpha, now);
     this.puffs.update(sim);

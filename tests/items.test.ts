@@ -1,8 +1,10 @@
 // Items, boosts and the effects they cause.
 
 import { describe, expect, it } from 'vitest';
-import { makeSim, noInputs, stepTimes } from './helpers';
-import { BOOST, CANDY, PUFF, SHIELD, SLED } from '../src/game/constants';
+import { makeSim, noInputs, stepTimes, mulberry32 } from './helpers';
+import type { Sim } from '../src/game/sim';
+import { BOOST, CANDY, PUFF, SHIELD, SLED, DYNAMIC } from '../src/game/constants';
+import { HALF_W } from '../src/game/track';
 
 describe('candy and boost', () => {
   it('one press spends three candy exactly once', () => {
@@ -84,6 +86,53 @@ describe('candy and boost', () => {
     r.stuckTime = 0;
     stepTimes(sim, 30);
     expect(r.boostUntil).toBeGreaterThan(sim.time);
+  });
+});
+
+describe('roaming coins and presents', () => {
+  const fixedCount = 3 + 1; // track's fixed candy + present spots
+
+  it('start hidden and appear on random timers inside the road', () => {
+    const sim = makeSim(1, mulberry32(7));
+    const dyn = sim.spots.slice(fixedCount);
+    expect(dyn.filter((s) => s.kind === 'candy')).toHaveLength(DYNAMIC.candy);
+    expect(dyn.filter((s) => s.kind === 'present')).toHaveLength(DYNAMIC.present);
+    for (const s of dyn) {
+      expect(s.respawnAt).toBeGreaterThan(0);
+      const proj = sim.track.project(s.x, s.y, -1);
+      expect(Math.abs(proj.lat)).toBeLessThanOrEqual(HALF_W - 8 + 0.001);
+    }
+  });
+
+  it('a collected roaming coin returns somewhere else', () => {
+    const sim = makeSim(1, mulberry32(11));
+    const r = sim.racers[0];
+    const spot = sim.spots[fixedCount];
+    spot.respawnAt = -1;
+    r.candy = 0;
+    r.x = spot.x;
+    r.y = spot.y;
+    r.vx = 0;
+    r.vy = 0;
+    r.hintIndex = -1;
+    sim.step(noInputs(sim));
+    expect(r.candy).toBe(1);
+    expect(spot.respawnAt).toBeGreaterThan(sim.time);
+    const before = { x: spot.x, y: spot.y };
+    // Long enough for the jittered respawn plus a fresh appear window.
+    stepTimes(sim, Math.ceil((CANDY.respawn * DYNAMIC.jitter[1] + DYNAMIC.candyAppear[1] + 1) * 60));
+    expect(spot.x === before.x && spot.y === before.y).toBe(false);
+  });
+
+  it('is seeded: same seed same places, different seed different places', () => {
+    const a = makeSim(1, mulberry32(5));
+    const b = makeSim(1, mulberry32(5));
+    const c = makeSim(1, mulberry32(6));
+    const pick = (s: Sim) => s.spots.slice(fixedCount).map((sp) => [sp.x, sp.y, sp.respawnAt]);
+    expect(pick(b)).toEqual(pick(a));
+    const ca = pick(a).map((p) => [p[0], p[1]]);
+    const cc = pick(c).map((p) => [p[0], p[1]]);
+    expect(cc).not.toEqual(ca);
   });
 });
 
