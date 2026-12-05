@@ -1,0 +1,332 @@
+// Moonlit Pond Bend renderer tests, headless (no DOM, no GPU):
+// - the course graph is generated from the same track data the sim uses,
+// - the chase camera pose sits behind the racer and looks into the bend,
+// - split-screen viewports are aspect-correct and non-overlapping,
+// - billboard frame choice is per camera, so P2 cannot flip P1's rivals,
+// - the HUD overlay draws real race state (six-candy cap, held item).
+// These replace the old recorded-draw tests tied to Canvas 2D calls.
+
+import { describe, it, expect } from 'vitest';
+import * as THREE from 'three';
+import { Track, HALF_W } from '../src/game/track';
+import { buildCourse, buildSky, buildLights } from '../src/render/three/course';
+import { chasePose, CAM3D } from '../src/render/three/camera3d';
+import { pickFrame, interpRacer } from '../src/render/three/racers3d';
+import { splitRects } from '../src/render/renderer';
+import { drawHudBar, drawCountdown, drawMidnight } from '../src/render/hud';
+import { wx, wz, ws } from '../src/render/three/convert';
+import { ChaseCam } from '../src/render/chase';
+import { SIM } from '../src/game/constants';
+import { makeSim } from './helpers';
+import type { Racer } from '../src/game/sim';
+
+const track = new Track();
+
+function placeRacer(r: Racer, s: number, lat = 0): void {
+  const sm = track.sampleAt(s);
+  r.x = sm.x + sm.nx * lat;
+  r.y = sm.y + sm.ny * lat;
+  r.heading = Math.atan2(sm.ty, sm.tx);
+  r.vx = sm.tx * 40;
+  r.vy = sm.ty * 40;
+}
+
+/** Every numeric position in every geometry of a group is finite. */
+function assertNoNaN(root: THREE.Object3D): void {
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.geometry) return;
+    const pos = mesh.geometry.getAttribute('position');
+    for (let i = 0; i < pos.array.length; i++) {
+      expect(Number.isFinite(pos.array[i])).toBe(true);
+    }
+  });
+}
+
+// ---- world graph ------------------------------------------------------------
+
+describe('three course generation', () => {
+  const course = buildCourse(track);
+
+  it('builds every mesh with finite geometry', () => {
+    assertNoNaN(course.group);
+    assertNoNaN(buildSky());
+    assertNoNaN(buildLights());
+  });
+
+  it('places the pond ice at the track-defined pond centre', () => {
+    let found = 0;
+    course.group.traverse((o) => {
+      const m = o as THREE.Mesh;
+      const mat = m.material as THREE.MeshLambertMaterial;
+      if (m.isMesh && mat?.color && mat.color.getHex() === 0x2f7d8c) {
+        found++;
+        expect(m.position.x).toBeCloseTo(wx(track.pond.cx), 5);
+        expect(m.position.z).toBeCloseTo(wz(track.pond.cy), 5);
+      }
+    });
+    expect(found).toBe(1);
+  });
+
+  it('lays the road ribbon through the pond sweeper', () => {
+    // The rendered road must contain the drivable centreline: sample the
+    // sweeper and check some road vertex lies within a lane of it.
+    const target = track.sampleAt(0.75 * track.length);
+    const tx = wx(target.x);
+    const tz = wz(target.y);
+    let minD = Infinity;
+    course.group.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || !m.geometry.getAttribute('color')) return;
+      const pos = m.geometry.getAttribute('position');
+      for (let i = 0; i < pos.count; i++) {
+        const d = Math.hypot(pos.getX(i) - tx, pos.getZ(i) - tz);
+        if (d < minD) minD = d;
+      }
+    });
+    // Road half width is 12 units; ribbon vertices sit on a 6px grid and the
+    // sweeper curves between them, so allow a lane and a half of slack.
+    expect(minD).toBeLessThan(ws(HALF_W) * 1.5);
+  });
+
+  it('places the boost strip on the inside exit of the sweeper', () => {
+    // Find the mesh using the pulsing strip material and check its bounds.
+    let strip: THREE.Mesh | undefined;
+    course.group.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh && m.material === course.boostMat) strip = m;
+    });
+    expect(strip).toBeDefined();
+    const { s0, s1, lat } = track.boostStrip;
+    const mid = track.frameAt((s0 + s1) / 2);
+    const cx = wx(mid.x + mid.nx * lat);
+    const cz = wz(mid.y + mid.ny * lat);
+    strip!.geometry.computeBoundingBox();
+    const bb = strip!.geometry.boundingBox!;
+    const centre = new THREE.Vector3();
+    bb.getCenter(centre);
+    expect(Math.hypot(centre.x - cx, centre.z - cz)).toBeLessThan(ws(20));
+  });
+
+  it('puts each peppermint and the present at their adjudicated spots', () => {
+    expect(course.spots.length).toBe(track.candySpots.length + track.presentSpots.length);
+    for (const { mesh, spot, kind } of course.spots) {
+      expect(kind).toBe(track.candySpots.includes(spot) ? 'candy' : 'present');
+      expect(mesh.position.x).toBeCloseTo(wx(spot.x), 5);
+      expect(mesh.position.z).toBeCloseTo(wz(spot.y), 5);
+    }
+  });
+});
+
+// ---- camera pose --------------------------------------------------------------
+
+describe('three chase camera pose', () => {
+  it('sits behind the racer on the sweeper and looks into the bend', () => {
+    const cam = new ChaseCam(640, 360);
+    const s = 0.72 * track.length;
+    const sm = track.sampleAt(s);
+    cam.update(track, { x: sm.x, y: sm.y }, 0);
+    const pose = chasePose(track, cam.state);
+
+    expect(pose.pos.y).toBe(CAM3D.height);
+    // World tangent at the racer.
+    const tx = sm.tx;
+    const tz = sm.ty;
+    const racerX = wx(sm.x);
+    const racerZ = wz(sm.y);
+    // The racer is in FRONT of the camera along the racing direction...
+    const ahead = (racerX - pose.pos.x) * tx + (racerZ - pose.pos.z) * tz;
+    expect(ahead).toBeGreaterThan(0);
+    // ...and the look-at target reaches past the racer (chord distance, so
+    // sweeper curvature cannot shrink the comparison).
+    const chordRacer = Math.hypot(racerX - pose.pos.x, racerZ - pose.pos.z);
+    const chordTarget = Math.hypot(pose.target.x - pose.pos.x, pose.target.z - pose.pos.z);
+    expect(chordTarget).toBeGreaterThan(chordRacer + 8);
+    expect(pose.target.y).toBe(CAM3D.lookHeight);
+  });
+
+  it('keeps a finite pose across the lap wrap', () => {
+    const cam = new ChaseCam(640, 360);
+    let s = track.length - 20;
+    const r = { x: 0, y: 0 };
+    for (let i = 0; i < 60; i++) {
+      s = (s + 2) % track.length;
+      const sm = track.sampleAt(s);
+      r.x = sm.x;
+      r.y = sm.y;
+      cam.update(track, r, SIM.dt);
+      const pose = chasePose(track, cam.state);
+      for (const v of [pose.pos.x, pose.pos.y, pose.pos.z, pose.target.x, pose.target.z]) {
+        expect(Number.isFinite(v)).toBe(true);
+      }
+    }
+  });
+});
+
+// ---- split-screen layout --------------------------------------------------------
+
+describe('split-screen viewports', () => {
+  it('gives one full-canvas viewport in solo', () => {
+    const rects = splitRects(640, 360, 1);
+    expect(rects).toEqual([{ x: 0, y: 0, w: 640, h: 360 }]);
+  });
+
+  it('gives two aspect-correct, non-overlapping viewports in two players', () => {
+    const rects = splitRects(640, 360, 2);
+    expect(rects).toHaveLength(2);
+    const [a, b] = rects;
+    expect(a.w).toBeCloseTo(b.w);
+    expect(a.h).toBe(360);
+    expect(a.x + a.w).toBeLessThanOrEqual(b.x); // no overlap
+    expect(b.x + b.w).toBe(640);
+    expect(a.y).toBe(0);
+  });
+
+  it('draws each player HUD with its own line in a two-human race', () => {
+    const sim = makeSim(6);
+    sim.racers[0].slot = 0;
+    sim.racers[1].isHuman = true;
+    sim.racers[1].slot = 1;
+    placeRacer(sim.racers[0], 0.66 * track.length);
+    placeRacer(sim.racers[1], 0.68 * track.length);
+
+    const ctx = makeStubCtx();
+    const rects = splitRects(640, 360, 2);
+    [sim.racers[0], sim.racers[1]].forEach((focus, i) => {
+      drawHudBar(ctx, sim, focus, rects[i].x, rects[i].y, rects[i].w);
+    });
+    const texts = ctx.calls.filter((c) => c.op === 'fillText' && c.style).map((c) => c.style!);
+    expect(texts).toContain('P1');
+    expect(texts).toContain('P2');
+    expect(ctx.badArgs).toBe(0);
+  });
+});
+
+// ---- billboard frame choice ------------------------------------------------------
+
+describe('billboard frame choice', () => {
+  const racer = { x: 0, z: 0 };
+
+  it('shows the rear when the sled travels away from the camera', () => {
+    // Heading 0 = +X travel; camera at -X behind it, looking +X.
+    const pick = pickFrame(0, racer, { x: -10, z: 0 }, { x: 1, z: 0 }, 0);
+    expect(pick.frame).toBe('rear');
+  });
+
+  it('shows the front when the sled comes toward the camera', () => {
+    const pick = pickFrame(0, racer, { x: 10, z: 0 }, { x: -1, z: 0 }, 0);
+    expect(pick.frame).toBe('front');
+  });
+
+  it('shows a mirrored side frame during a pass', () => {
+    // Camera on the -Z side looking +Z: the sled crossing +X reads as
+    // travelling screen-left, so it gets the left-side frame.
+    const pick = pickFrame(0, racer, { x: 0, z: -10 }, { x: 0, z: 1 }, 0);
+    expect(pick.frame).toBe('sideL');
+    // From the opposite side it mirrors.
+    const other = pickFrame(0, racer, { x: 0, z: 10 }, { x: 0, z: -1 }, 0);
+    expect(other.frame).toBe('sideR');
+  });
+
+  it('depends on the camera, so one view cannot dictate another view', () => {
+    // Same racer, two cameras on opposite sides: different frames.
+    const a = pickFrame(0, racer, { x: 0, z: -10 }, { x: 0, z: 1 }, 0);
+    const b = pickFrame(0, racer, { x: 0, z: 10 }, { x: 0, z: -1 }, 0);
+    expect(a.frame).not.toBe(b.frame);
+  });
+
+  it('clamps the lean roll', () => {
+    expect(pickFrame(0, racer, { x: -10, z: 0 }, { x: 1, z: 0 }, 99).roll).toBeCloseTo(0.275, 5);
+    expect(pickFrame(0, racer, { x: -10, z: 0 }, { x: 1, z: 0 }, -99).roll).toBeCloseTo(-0.275, 5);
+  });
+});
+
+// ---- render interpolation ---------------------------------------------------------
+
+describe('render interpolation', () => {
+  it('lerps position and wraps heading through ±PI', () => {
+    const sim = makeSim(1);
+    const r = sim.racers[0];
+    r.prevX = 0; r.prevY = 0; r.x = 10; r.y = 0;
+    r.prevHeading = Math.PI - 0.2; r.heading = -Math.PI + 0.2;
+    const mid = interpRacer(r, 0.5);
+    expect(mid.x).toBeCloseTo(5, 5);
+    // Shortest path between the two headings crosses ±PI, not 2PI.
+    expect(Math.abs(mid.heading)).toBeCloseTo(Math.PI, 5);
+  });
+});
+
+// ---- HUD drawing ------------------------------------------------------------------
+
+/** Recording 2D-context stub: logs calls, flags non-finite arguments. */
+function makeStubCtx() {
+  const calls: Array<{ op: string; args: number[]; style?: string }> = [];
+  let bad = 0;
+  const check = (op: string, args: number[]) => {
+    for (const a of args) if (!Number.isFinite(a)) bad++;
+    calls.push({ op, args });
+  };
+  const ctx = {
+    calls,
+    get badArgs() { return bad; },
+    fillStyle: '', strokeStyle: '', lineWidth: 1, font: '', textAlign: '', lineCap: '',
+    save() { calls.push({ op: 'save', args: [] }); },
+    restore() { calls.push({ op: 'restore', args: [] }); },
+    translate(x: number, y: number) { check('translate', [x, y]); },
+    rotate(a: number) { check('rotate', [a]); },
+    scale(x: number, y: number) { check('scale', [x, y]); },
+    beginPath() { calls.push({ op: 'beginPath', args: [] }); },
+    closePath() { calls.push({ op: 'closePath', args: [] }); },
+    moveTo(x: number, y: number) { check('moveTo', [x, y]); },
+    lineTo(x: number, y: number) { check('lineTo', [x, y]); },
+    quadraticCurveTo(a: number, b: number, c: number, d: number) { check('quadraticCurveTo', [a, b, c, d]); },
+    arc(x: number, y: number, r: number) { check('arc', [x, y, r]); },
+    ellipse(x: number, y: number, rx: number, ry: number) { check('ellipse', [x, y, rx, ry]); },
+    fill() { calls.push({ op: 'fill', args: [], style: String(this.fillStyle) }); },
+    stroke() { calls.push({ op: 'stroke', args: [], style: String(this.strokeStyle) }); },
+    fillRect(x: number, y: number, w: number, h: number) { check('fillRect', [x, y, w, h]); },
+    strokeRect(x: number, y: number, w: number, h: number) { check('strokeRect', [x, y, w, h]); },
+    fillText(t: string, x: number, y: number) { check('fillText', [x, y]); calls.push({ op: 'fillText', args: [], style: t }); },
+  };
+  return ctx as unknown as CanvasRenderingContext2D & {
+    calls: typeof calls;
+    badArgs: number;
+  };
+}
+
+describe('HUD overlay', () => {
+  it('shows the six-candy cap and the held item', () => {
+    const sim = makeSim(1);
+    const r = sim.racers[0];
+    r.candy = 6;
+    r.item = 'shield';
+    const ctx = makeStubCtx();
+    drawHudBar(ctx, sim, r, 0, 0, 640);
+    // Six candy dots, always drawn whether filled or not.
+    const arcs = ctx.calls.filter((c) => c.op === 'arc');
+    expect(arcs.length).toBeGreaterThanOrEqual(6);
+    const texts = ctx.calls.filter((c) => c.op === 'fillText' && c.style).map((c) => c.style!);
+    expect(texts.some((t) => t.startsWith('P1'))).toBe(true);
+    expect(texts.some((t) => t.includes('LAP'))).toBe(true);
+    // The held-item box is stroked.
+    expect(ctx.calls.some((c) => c.op === 'strokeRect')).toBe(true);
+    expect(ctx.badArgs).toBe(0);
+  });
+
+  it('draws the countdown and midnight banners without NaN', () => {
+    const sim = makeSim(1);
+    sim.phase = 'countdown';
+    sim.countdownLeft = 1.4;
+    const ctx = makeStubCtx();
+    drawCountdown(ctx, 640, 360, sim);
+    const texts = ctx.calls.filter((c) => c.op === 'fillText' && c.style).map((c) => c.style!);
+    expect(texts).toContain('GET READY');
+    expect(texts).toContain('2');
+
+    const ctx2 = makeStubCtx();
+    drawMidnight(ctx2, 640, 360, 0.5);
+    const texts2 = ctx2.calls.filter((c) => c.op === 'fillText' && c.style).map((c) => c.style!);
+    expect(texts2).toContain('MIDNIGHT!');
+    expect(ctx2.badArgs).toBe(0);
+  });
+});

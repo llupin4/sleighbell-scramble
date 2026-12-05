@@ -13,7 +13,7 @@ import { dealCards, shuffle, ROSTER, type Character } from './game/roster';
 import { newRaceId, saveScore, browserStore } from './game/scores';
 
 const track = new Track();
-const canvas = document.getElementById('screen') as HTMLCanvasElement;
+const screenEl = document.getElementById('screen') as HTMLElement;
 const uiRoot = document.getElementById('ui') as HTMLElement;
 const toastEl = document.getElementById('toast') as HTMLElement;
 
@@ -36,6 +36,8 @@ class Game {
   private sinceBell: number | null = null;
   private resultsShown = false;
 
+  /** Exposed for capture scripts that drive the sim from the page. */
+  readonly track: typeof track = track;
   private input = new InputManager();
   private audio = new AudioBus();
   private renderer: Renderer;
@@ -44,7 +46,19 @@ class Game {
   private acc = 0;
 
   constructor() {
-    this.renderer = new Renderer(canvas, track);
+    try {
+      this.renderer = new Renderer(screenEl, track);
+    } catch (err) {
+      // No WebGL (old GPU blocklist, disabled acceleration): say so plainly
+      // instead of leaving a dead black rectangle where the race should be.
+      console.error('WebGL unavailable:', err);
+      screenEl.innerHTML =
+        '<div style="position:absolute;inset:0;display:flex;align-items:center;' +
+        'justify-content:center;color:#cfd6ff;font:14px monospace;text-align:center;' +
+        'padding:24px">Sleighbell Scramble needs WebGL for the Moonlit Pond.<br/>' +
+        'Enable hardware acceleration or try another browser.</div>';
+      this.renderer = null as unknown as Renderer;
+    }
     this.ui = new Ui(uiRoot, toastEl, {
       onNewGame: () => this.open('mode'),
       onMode: (m) => {
@@ -69,7 +83,7 @@ class Game {
     this.input.onAnyKey = () => this.audio.unlock();
     // Clicking menu buttons is also a user gesture for audio.
     window.addEventListener('pointerdown', () => this.audio.unlock());
-    window.addEventListener('resize', () => this.renderer.resize());
+    window.addEventListener('resize', () => this.renderer?.resize());
     this.ui.show('title');
     requestAnimationFrame(this.loop);
     // Test hook: lets headless playtest scripts drive and inspect the race.
@@ -208,7 +222,7 @@ class Game {
       // Residual of the fixed-step accumulator: how far into the next step
       // we are. Feeds render interpolation so motion is smooth between ticks.
       const alpha = this.paused || sim.phase === 'countdown' ? 1 : Math.min(1, this.acc / SIM.dt);
-      this.renderer.draw(sim, { now, sinceBell: this.sinceBell, alpha });
+      this.renderer?.draw(sim, { now, sinceBell: this.sinceBell, alpha });
     }
   };
 

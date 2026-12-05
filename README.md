@@ -222,3 +222,142 @@ show a flat ~1.7–2 % baseline with no periodic spikes, and a regression test
    two-player, on both builds.
 4. Fill the server-derived cells of the milestone timing table from the
    llama-server log.
+---
+
+# Extension run report — Three.js / Moonlit Pond Bend (this branch)
+
+Third Pi session on `feature/threejs-pond-bend`, started from `67ca023`
+(the kickoff doc names `a9bd26c` as the Midnight Arcade landing; the actual
+branch HEAD at kickoff was two commits later — both are docs-only). The
+Canvas 2D race renderer is replaced by a genuine Three.js `WebGLRenderer`
+scene per `docs/THREEJS_VISUAL_DESIGN.md`: low-poly 3D course, illustrated
+2D racer sprites, three collectible peppermints and the inside boost strip,
+in solo and simultaneous split-screen. Race rules, controls, fixed-step sim,
+scores, menus and audio are untouched; the sim stays DOM-free and authoritative.
+
+## What changed
+
+- `src/render/three/convert.ts` — the single sim→world conversion (640×360
+  logical px → Y-up world at 0.5 units/px). Every rendered position (road,
+  banks, pond, landmarks, pickups, sprites, camera) flows through it, so
+  gameplay and visuals cannot drift apart.
+- `src/render/three/course.ts` — headless (no DOM) course graph built from
+  the same `Track` data the sim uses: lavender groomed road ribbon with
+  alternating patches, irregular snowbanks, beveled lip dropping to
+  turquoise ice with crack lines, timber posts, grouped firs, checkered
+  finish seam, sector gates, pulsing chevron boost strip, peppermints and
+  presents at their adjudicated spots, clocktower with one amber face and
+  workshop with warm windows. One moonlight direction + contact shadows.
+- `src/render/three/camera3d.ts` — pure world-space chase pose reusing the
+  existing `ChaseCam` arc-smoothing state (lap wrap and recovery snapping
+  already tested), positioned behind the racer and looking into the bend.
+- `src/render/three/spriteart.ts` — browser-only canvas painters that
+  compose the existing sled/rider art into four billboard frames
+  (rear/front/sideL/sideR) per character, dark-plum outlines and two-tone
+  shading, transparent background.
+- `src/render/three/racers3d.ts` — yaw-billboarded sprite planes with
+  contact shadows, boost glow, puff haze, shield ring and a per-human
+  pennant. `pickFrame` is a pure function of (heading, camera, drift);
+  orientation is recomputed **per camera immediately before each scissored
+  viewport renders**, so P2's viewpoint cannot change how a rival faces P1.
+- `src/render/hud.ts` — the 2D HUD overlay (place/lap/clock, six-candy cap,
+  held item, countdown, midnight banner) extracted so stub-ctx tests cover
+  it without WebGL.
+- `src/render/renderer.ts` — rewritten around one `WebGLRenderer`: solo is
+  one full-canvas viewport, Two Players is two scissored viewports of the
+  same scene; HUD canvas stacks on top. `chaseview.ts`/`chaseworld.ts`
+  deleted; `index.html`/`style.css` use a div stage (WebGL + HUD canvases).
+  A graceful message replaces the race if WebGL context creation fails.
+
+## Run it
+
+```sh
+npm install            # now includes three + @types/three
+npm run dev
+npm run build && npm run preview
+npm test               # 60 tests: sim, scoring, chase camera, 3D world + HUD
+```
+
+## Verification performed
+
+- Suite: **60/60 passing** (`tests/three.test.ts` adds 18 headless tests:
+  finite geometry everywhere, pond ice at the track-defined centre, road
+  ribbon through the sweeper, boost strip on the inside exit, pickups at
+  their adjudicated spots, camera pose behind the racer looking into the
+  bend, lap-wrap pose stability, split-rect layout, per-camera billboard
+  independence, lean clamp, heading interpolation across ±π, HUD candy cap /
+  item / banners). The two recorded-draw tests tied to Canvas 2D were
+  migrated to these world-graph and camera assertions.
+- Build: `tsc --noEmit` clean; Vite bundle 611.8 kB JS / 158.9 kB gzip
+  (three.js dominates; Midnight Arcade was 43.6 kB).
+- Browser acceptance (`captures/playtest3d.cjs`, artifacts in
+  `captures/browser3d/`, gitignored; server run in the same shell because
+  the sandbox reaps background processes between commands):
+  - Solo: autopilot (same input shape as the keyboard) took the wide candy
+    line — three peppermints collected — then the tight inside line — boost
+    strip fired; item spent with a single press (`shield` → `null`, once);
+    pause froze sim time; blur auto-paused and resumed with time moving;
+    finish → results → one score row; rematch; refresh → Highscores shows
+    the same single row (no duplicate).
+  - Two Players: both viewports rendered the same scene from two cameras;
+    each human got their own pennant colour and HUD line; both steering
+    sets steered; pause + blur + resume verified.
+  - **Zero console errors or page errors** across both races.
+- Frame pacing probe (`captures/frametime3d.cjs`, headless SwiftShader —
+  a floor, not real-GPU numbers): solo median 16.7 ms / p95 33.4 ms
+  (60 fps cadence), two-player median 33.2 ms / p95 33.4 ms (30 fps under
+  software GL; expect much faster on a real GPU).
+- Split-screen first worked on the first playtest run that reached the couch
+  section (after the launch fixes below); nothing in the split-screen
+  rendering itself needed a fix afterwards.
+
+## Fixes required along the way
+
+1. `three` install: the sandbox proxy 403s the tarball CDN and the npm cache
+   dir is read-only — the operator ran `npm install three @types/three
+   --cache /tmp/npm-cache` manually.
+2. `--use-gl=angle` broke the headless WebGL context (app booted with zero
+   menus); default headless Chromium already provides SwiftShader.
+3. `PCFSoftShadowMap` was removed in three r182+; switched to `PCFShadowMap`.
+4. The clocktower's face was rotated away from the course (atan2 argument
+   order) and sat flush inside the keep — both fixed; the amber face and
+   hands now read on the sweeper approach.
+5. Peppermints were sled-sized standing coins that read as wheels; scaled to
+   candy size.
+6. Test-harness fixes (not game bugs): the playtest script paused on blur
+   and forgot to resume before the finish check; the first autopilot never
+   braked into the sweeper (lap completion is covered by the headless drive
+   tests and by the second browser run, which completed lap 1).
+
+## Comparison evidence
+
+- Midnight Arcade baseline: `captures/baseline-pond-approach.bmp` (pinned
+  overhead renderer) and `captures/chase-pond-approach.bmp` (pseudo-3D
+  chase) vs this extension's `captures/browser3d/01-pond-sweeper.png` and
+  `03-boosting.png` at the same pond corner; split-screen pass in
+  `07-split-screen.png` / `08-split-steering.png`.
+- Incremental rendering cost vs Midnight Arcade: the Canvas 2D chase renderer
+  (~44 kB bundle) is replaced by a WebGL scene (+568 kB minified, +115 kB
+  gzip) with 60 fps solo cadence under software GL; the sim, input and test
+  surfaces are unchanged, so the cost is entirely in the render layer.
+
+## Run report table
+
+| Field | Capture |
+|---|---|
+| Reproduction | Start `67ca023` → end `e7c9ae6`; prompt = `docs/PI_THREEJS_KICKOFF.md` block; Pi on llama-server `unsloth/Qwen4-35B-A3B-GGUF` UD-Q4_K_XL (two-shard GGUF), unchanged from the previous runs; operator ran the npm install manually |
+| Delivery | End-to-end wall time ≈ 29 min (kickoff wall clock 1796439001 → handoff 1796440728+); first playable pond pass shortly after the first successful browser smoke run (per-step timestamps not recorded); manual interventions: the npm install workaround only; tests 60/60, build clean |
+| Decode | Open — llama-server log not reachable from the Pi sandbox; operator-supplied |
+| Prefill | Open — same reason |
+| Player experience | Matched pond captures above; split-screen pass verified; frame-time medians/p95 measured headless (solo 16.7/33.4 ms, two-player 33.2/33.4 ms) |
+
+## Human follow-ups
+
+1. Judge the A/B pond captures: with the 3D course, can you pick the wide
+   candy line vs the tight strip line in time, and does the pond read as a
+   drop-off rather than a puddle?
+2. Real-GPU frame pacing on the busy sweeper with six sleds, solo and
+   two-player, plus HUD legibility at speed.
+3. Visual open items from this session: workshop warm windows never appeared
+   in a capture, ice crack lines are subtle at chase distance, and the
+   striped snowbank band can read as corduroy at close range.

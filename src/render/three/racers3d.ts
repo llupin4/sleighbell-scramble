@@ -1,0 +1,294 @@
+// Racer sprites in the 3D scene: illustrated 2D frames on billboards,
+// oriented per rendering camera. In split-screen the same scene is rendered
+// twice, so each sprite is re-oriented right before its camera renders —
+// P2's viewpoint can never change how Juniper faces P1.
+//
+// Frame choice is pure math (pickFrame) so tests can assert which pose a
+// camera would show without a GPU: rear when the sled travels away, front
+// when it comes toward, mirrored side frames during passes and spins.
+
+import * as THREE from 'three';
+import { shortestAngleDiff } from '../chase';
+import type { Racer, Sim } from '../../game/sim';
+import type { FrameName } from './spriteart';
+import { wx, wz, ws } from './convert';
+
+/** World height of a sled sprite, units. Road is 24 units wide. */
+export const SLED_H = 3.4;
+
+export interface FramePick {
+  frame: FrameName;
+  /** Roll applied around the runner contact line (radians). */
+  roll: number;
+}
+
+/**
+ * Which directional frame a camera sees, and how much the sled leans.
+ * heading is the sim heading (x right, y down); positions are world XZ;
+ * camForward is the camera's view direction on the ground plane.
+ */
+export function pickFrame(
+  heading: number,
+  racer: { x: number; z: number },
+  camPos: { x: number; z: number },
+  camForward: { x: number; z: number },
+  drift: number,
+): FramePick {
+  // Travel direction in world XZ: sim +x → world +X, sim +y → world +Z.
+  const dx = Math.cos(heading);
+  const dz = Math.sin(heading);
+  // Away-ness: +1 when the sled moves directly away from the camera.
+  let rx = racer.x - camPos.x;
+  let rz = racer.z - camPos.z;
+  const rl = Math.hypot(rx, rz) || 1;
+  rx /= rl;
+  rz /= rl;
+  const away = dx * rx + dz * rz;
+
+  let frame: FrameName;
+  if (away > 0.35) {
+    frame = 'rear';
+  } else if (away < -0.55) {
+    frame = 'front';
+  } else {
+    // Camera right axis on the ground plane (three.js convention: forward
+    // (fx, fz) has right (-fz, fx)). Sled appears to travel right → sideR.
+    const rightness = dx * -camForward.z + dz * camForward.x;
+    frame = rightness > 0 ? 'sideR' : 'sideL';
+  }
+  // Lean into drift, clamped like the old chase renderer's tilt.
+  const roll = Math.max(-0.5, Math.min(0.5, drift)) * 0.55;
+  return { frame, roll };
+}
+
+/** Interpolated racer copy for smooth motion between fixed sim steps. */
+export function interpRacer(r: Racer, alpha: number): Racer {
+  if (alpha >= 1) return r;
+  return {
+    ...r,
+    x: r.prevX + (r.x - r.prevX) * alpha,
+    y: r.prevY + (r.y - r.prevY) * alpha,
+    heading: r.prevHeading + shortestAngleDiff(r.prevHeading, r.heading) * alpha,
+  };
+}
+
+interface SpriteTextures {
+  rear: THREE.Texture;
+  front: THREE.Texture;
+  sideL: THREE.Texture;
+  sideR: THREE.Texture;
+}
+
+class RacerSprite {
+  group = new THREE.Group();
+  private pivot = new THREE.Group(); // yaw-billboarded per camera
+  private mesh: THREE.Mesh;
+  private shield: THREE.Mesh;
+  private glow: THREE.Mesh;
+  private haze: THREE.Mesh;
+  private materials: Record<FrameName, THREE.Material>;
+
+  constructor(public readonly racerId: number, tex: SpriteTextures, isHuman: boolean, slot: number) {
+    // Geometry origin at the runner contact line so roll pivots on the ground.
+    const geo = new THREE.PlaneGeometry(1, 1);
+    geo.translate(0, 0.5, 0);
+    this.materials = {
+      rear: new THREE.MeshBasicMaterial({ map: tex.rear, transparent: true, alphaTest: 0.05 }),
+      front: new THREE.MeshBasicMaterial({ map: tex.front, transparent: true, alphaTest: 0.05 }),
+      sideL: new THREE.MeshBasicMaterial({ map: tex.sideL, transparent: true, alphaTest: 0.05 }),
+      sideR: new THREE.MeshBasicMaterial({ map: tex.sideR, transparent: true, alphaTest: 0.05 }),
+    };
+    this.mesh = new THREE.Mesh(geo, this.materials.rear);
+    this.mesh.scale.set(SLED_H, SLED_H, 1);
+    this.pivot.add(this.mesh);
+
+    // Contact shadow anchored to the snow under the runners.
+    const shadow = new THREE.Mesh(
+      new THREE.CircleGeometry(1, 14),
+      new THREE.MeshBasicMaterial({ color: 0x0b0e1d, transparent: true, opacity: 0.22, depthWrite: false }),
+    );
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.scale.set(SLED_H * 0.42, SLED_H * 0.3, 1);
+    shadow.position.y = 0.04;
+
+    // Boost glow on the snow behind the runners.
+    this.glow = new THREE.Mesh(
+      new THREE.CircleGeometry(1, 14),
+      new THREE.MeshBasicMaterial({
+        color: 0xffb020, transparent: true, opacity: 0.4,
+        blending: THREE.AdditiveBlending, depthWrite: false,
+      }),
+    );
+    this.glow.rotation.x = -Math.PI / 2;
+    this.glow.scale.set(SLED_H * 0.75, SLED_H * 0.5, 1);
+    this.glow.position.y = 0.07;
+    this.glow.visible = false;
+
+    // Slowed-by-puff cold haze.
+    this.haze = new THREE.Mesh(
+      new THREE.SphereGeometry(SLED_H * 0.55, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0x78a0e6, transparent: true, opacity: 0.25, depthWrite: false }),
+    );
+    this.haze.position.y = SLED_H * 0.45;
+    this.haze.visible = false;
+
+    // Shield ring, billboarded with the sprite.
+    this.shield = new THREE.Mesh(
+      new THREE.RingGeometry(SLED_H * 0.52, SLED_H * 0.6, 20),
+      new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.7, side: THREE.DoubleSide }),
+    );
+    this.shield.position.y = SLED_H * 0.45;
+    this.shield.visible = false;
+
+    this.group.add(shadow, this.glow, this.haze, this.pivot);
+    this.pivot.add(this.shield);
+
+    // Human marker pennant so the player finds their own sled instantly.
+    if (isHuman) {
+      const color = slot === 1 ? 0x41d6ff : 0xffd23f;
+      const pole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.03, 0.03, SLED_H * 1.1, 4),
+        new THREE.MeshBasicMaterial({ color: 0x3a3f55 }),
+      );
+      pole.position.set(SLED_H * 0.42, SLED_H * 0.55, 0);
+      const shape = new THREE.Shape();
+      shape.moveTo(0, 0);
+      shape.lineTo(SLED_H * 0.42, -SLED_H * 0.09);
+      shape.lineTo(0, -SLED_H * 0.2);
+      shape.closePath();
+      const flag = new THREE.Mesh(
+        new THREE.ShapeGeometry(shape),
+        new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }),
+      );
+      flag.position.set(SLED_H * 0.42, SLED_H * 1.06, 0);
+      this.pivot.add(pole, flag);
+    }
+  }
+
+  /** Position + effect visibility from the current sim state. */
+  update(sim: Sim, alpha: number, now: number): void {
+    const r = interpRacer(this.find(sim), alpha);
+    this.group.position.set(wx(r.x), 0, wz(r.y));
+    const boosting = sim.time < r.boostUntil;
+    const slowed = sim.time < r.slowUntil;
+    const shielded = sim.time < r.shieldUntil;
+    this.glow.visible = boosting;
+    this.haze.visible = slowed;
+    this.shield.visible = shielded;
+    if (shielded) {
+      (this.shield.material as THREE.MeshBasicMaterial).opacity =
+        0.5 + Math.sin(now * 8) * 0.25;
+    }
+  }
+
+  private find(sim: Sim): Racer {
+    const r = sim.racers[this.racerId];
+    if (!r) throw new Error(`racer ${this.racerId} missing`);
+    return r;
+  }
+
+  /** Re-orient the billboard for the camera about to render. */
+  faceCamera(cam: THREE.Camera, heading: number, drift: number): void {
+    const camPos = cam.position;
+    const fwd = new THREE.Vector3();
+    cam.getWorldDirection(fwd);
+    const pick = pickFrame(
+      heading,
+      { x: this.group.position.x, z: this.group.position.z },
+      { x: camPos.x, z: camPos.z },
+      { x: fwd.x, z: fwd.z },
+      drift,
+    );
+    this.mesh.material = this.materials[pick.frame];
+    // Yaw billboard: face the camera around Y; roll leans into drift.
+    const yaw = Math.atan2(camPos.x - this.group.position.x, camPos.z - this.group.position.z);
+    this.pivot.rotation.set(0, yaw, 0);
+    this.mesh.rotation.z = pick.roll;
+    this.shield.rotation.z = pick.roll * 0.5;
+  }
+
+  dispose(): void {
+    for (const m of Object.values(this.materials)) m.dispose();
+  }
+}
+
+export class RacerSprites {
+  private byId = new Map<number, RacerSprite>();
+
+  constructor(private scene: THREE.Scene) {}
+  setLineup(sim: Sim, textures: (characterId: string) => SpriteTextures | null): void {
+    this.clear();
+    for (const r of sim.racers) {
+      const tex = textures(r.character);
+      if (!tex) continue; // headless: no canvas textures available
+      const sprite = new RacerSprite(r.id, tex, r.isHuman, r.slot);
+      this.byId.set(r.id, sprite);
+      this.scene.add(sprite.group);
+    }
+  }
+
+  /** Advance positions/effects from the sim once per tick. */
+  update(sim: Sim, alpha: number, now: number): void {
+    for (const s of this.byId.values()) s.update(sim, alpha, now);
+  }
+
+  /** Orient every sprite for one camera; call before each view renders. */
+  faceAll(cam: THREE.Camera, sim: Sim, alpha: number): void {
+    const fwd = new THREE.Vector3();
+    cam.getWorldDirection(fwd);
+    // Camera view angle in the XZ plane, measured from +X like the sim heading.
+    const viewAngle = Math.atan2(fwd.z, fwd.x);
+    for (const s of this.byId.values()) {
+      const r = interpRacer(sim.racers[s.racerId], alpha);
+      // Drift between the camera's look direction and the sled heading gives
+      // the lean; the sled leaning into the bend reads at rival scale too.
+      s.faceCamera(cam, r.heading, shortestAngleDiff(viewAngle, r.heading));
+    }
+  }
+
+  clear(): void {
+    for (const s of this.byId.values()) {
+      this.scene.remove(s.group);
+      s.dispose();
+    }
+    this.byId.clear();
+  }
+}
+
+/** Puff clouds: a small pool of three-sphere clusters on the snow. */
+export class PuffClouds {
+  private pool: THREE.Group[] = [];
+
+  constructor(scene: THREE.Scene) {
+    for (let i = 0; i < 8; i++) {
+      const g = new THREE.Group();
+      const mat = new THREE.MeshBasicMaterial({ color: 0xf0f4ff, transparent: true, opacity: 0.85 });
+      const a = new THREE.Mesh(new THREE.SphereGeometry(ws(4), 8, 6), mat);
+      const b = new THREE.Mesh(new THREE.SphereGeometry(ws(3), 8, 6), mat);
+      b.position.set(-ws(2.4), -ws(0.8), 0);
+      const c = new THREE.Mesh(new THREE.SphereGeometry(ws(3.2), 8, 6), mat);
+      c.position.set(ws(2.6), -ws(1), 0);
+      g.add(a, b, c);
+      g.position.y = ws(4);
+      g.visible = false;
+      this.pool.push(g);
+      scene.add(g);
+    }
+  }
+
+  update(sim: Sim): void {
+    this.pool.forEach((g, i) => {
+      const puff = sim.puffs[i];
+      if (!puff) {
+        g.visible = false;
+        return;
+      }
+      g.visible = true;
+      g.position.set(wx(puff.x), ws(4), wz(puff.y));
+      const age = sim.time - puff.bornAt;
+      const mat = (g.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial;
+      mat.opacity = Math.max(0.15, 1 - age / 3);
+      g.scale.setScalar(1 + age * 0.25);
+    });
+  }
+}

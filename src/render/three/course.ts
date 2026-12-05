@@ -1,0 +1,541 @@
+// The Moonlit Pond Bend course as real geometry, generated once from the
+// track's sampled centreline. Rendering, bot routes, gates and adjudication
+// all read the same Track data, so the road you see is the road that scores.
+//
+// Everything is low-poly and simple-material: one lavender groomed ribbon
+// between raised snowbanks, a beveled lip dropping to turquoise ice, timber
+// posts for speed, grouped firs, and two landmarks (the clocktower's amber
+// face, the workshop's warm window). No DOM access here — the scene graph
+// builds headlessly so tests can assert on world positions.
+
+import * as THREE from 'three';
+import { Track, HALF_W, BANK, type FeatureSpot } from '../../game/track';
+import { wx, wz, ws } from './convert';
+
+/** Deterministic rng, same generator the old chase world used. */
+function seededRng(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+export interface TreeSpot {
+  s: number;
+  lat: number;
+  size: number;
+}
+
+/** Deterministic firs flanking the course, derived from the track. */
+export function makeTrees(track: Track): TreeSpot[] {
+  const rng = seededRng(20261224);
+  const trees: TreeSpot[] = [];
+  const n = 30;
+  for (let i = 0; i < n; i++) {
+    const s = ((i + rng() * 0.7) / n) * track.length;
+    const side = i % 2 === 0 ? -1 : 1;
+    const lat = side * (HALF_W + BANK + 10 + rng() * 26);
+    trees.push({ s, lat, size: 10 + rng() * 8 });
+  }
+  return trees;
+}
+
+export interface CourseRefs {
+  group: THREE.Group;
+  /** Boost strip material: the renderer pulses its opacity. */
+  boostMat: THREE.MeshBasicMaterial;
+  /** Candy/present meshes keyed to their sim spot, for visibility + bob. */
+  spots: Array<{ mesh: THREE.Object3D; spot: FeatureSpot; kind: 'candy' | 'present' }>;
+  /** Trees for cheap sway, optional. */
+  trees: THREE.Group;
+}
+
+const COLORS = {
+  snow: 0xded8f0,
+  bankA: 0xe9edf8,
+  bankB: 0xcbc4e9,
+  road: 0xf7f9ff,
+  roadAlt: 0xeef1fb,
+  ice: 0x2f7d8c,
+  iceCrack: 0xd9ecfa,
+  lip: 0xcfd6ee,
+  post: 0x5d4331,
+  fir: 0x173420,
+  firLight: 0x1f4a2c,
+  trunk: 0x4a3220,
+  tower: 0x3a3355,
+  amber: 0xffb84d,
+  workshop: 0x5d4331,
+  roof: 0x3a2b1e,
+  checkA: 0x2a2f45,
+  checkB: 0xf2f4ff,
+  chevron: 0x40e0f0,
+  candyRed: 0xd63c3c,
+  giftRed: 0xd64545,
+  giftRibbon: 0xffd23f,
+};
+
+/** World position + right-normal of the track at arc length s. */
+function frame(track: Track, s: number) {
+  const f = track.frameAt(s);
+  // frameAt interpolates position/normal only; recover the tangent by
+  // differencing two nearby frames when a caller needs direction.
+  const a = track.frameAt(s - 1);
+  const b = track.frameAt(s + 1);
+  const tx = b.x - a.x;
+  const ty = b.y - a.y;
+  const tl = Math.hypot(tx, ty) || 1;
+  // World tangent: X from sim x, Z from sim y.
+  return { x: wx(f.x), z: wz(f.y), nx: f.nx, nz: f.ny, tx: tx / tl, tz: ty / tl };
+}
+
+/**
+ * Build a ribbon mesh along the track: for every arc step, two edges at
+ * (lat0, y0) and (lat1, y1), stitched into quads. Optional per-step colour
+ * alternation (vertex colors) sells speed without textures.
+ */
+function ribbon(
+  track: Track,
+  opts: {
+    s0?: number;
+    s1?: number;
+    step: number; // arc step in logical px
+    lat0: number; lat1: number;
+    y0: number; y1: number;
+    color?: number;
+    altColor?: number;
+    altPeriod?: number; // arc px per colour patch
+    closed?: boolean;
+  },
+): THREE.Mesh {
+  const { s0 = 0, s1 = track.length, step, lat0, lat1, y0, y1 } = opts;
+  const closed = opts.closed ?? (s0 === 0 && s1 >= track.length);
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const cA = new THREE.Color(opts.color ?? COLORS.road);
+  const cB = new THREE.Color(opts.altColor ?? opts.color ?? COLORS.road);
+  const span = closed ? track.length : ((s1 - s0) % track.length + track.length) % track.length;
+  const steps = Math.max(2, Math.round(span / step));
+  const ca = new THREE.Color();
+  const cb = new THREE.Color();
+  for (let i = 0; i < steps; i++) {
+    const sa = s0 + (span * i) / steps;
+    const sb = s0 + (span * (i + 1)) / steps;
+    const a = frame(track, sa);
+    const b = frame(track, sb);
+    const patch = opts.altColor !== undefined && Math.floor(sa / (opts.altPeriod ?? 40)) % 2 === 1;
+    ca.copy(patch ? cB : cA);
+    cb.copy(patch ? cA : cB);
+    const v = [
+      [a.x + a.nx * ws(lat0), y0, a.z + a.nz * ws(lat0)],
+      [a.x + a.nx * ws(lat1), y1, a.z + a.nz * ws(lat1)],
+      [b.x + b.nx * ws(lat1), y1, b.z + b.nz * ws(lat1)],
+      [b.x + b.nx * ws(lat0), y0, b.z + b.nz * ws(lat0)],
+    ];
+    const col = [ca, ca, cb, cb];
+    // Two triangles: 0,1,2 and 0,2,3 (winding chosen for +Y normals).
+    for (const [idx, c] of [[0, 0], [1, 1], [2, 2], [0, 2], [2, 3], [3, 3]] as const) {
+      positions.push(...v[idx]);
+      colors.push(col[c].r, col[c].g, col[c].b);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/** One fir: trunk + two stacked cones, optionally snow-capped. */
+function makeTree(size: number): THREE.Group {
+  const g = new THREE.Group();
+  const h = ws(size) * 1.6; // logical px → units, a bit taller than drawn
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(ws(0.9), ws(1.1), h * 0.18, 5),
+    new THREE.MeshLambertMaterial({ color: COLORS.trunk }),
+  );
+  trunk.position.y = h * 0.09;
+  const low = new THREE.Mesh(
+    new THREE.ConeGeometry(ws(size) * 0.62, h * 0.62, 7),
+    new THREE.MeshLambertMaterial({ color: COLORS.fir }),
+  );
+  low.position.y = h * 0.18 + h * 0.31;
+  const top = new THREE.Mesh(
+    new THREE.ConeGeometry(ws(size) * 0.4, h * 0.5, 7),
+    new THREE.MeshLambertMaterial({ color: COLORS.firLight }),
+  );
+  top.position.y = h * 0.18 + h * 0.62 + h * 0.2;
+  for (const m of [trunk, low, top]) m.castShadow = true;
+  g.add(trunk, low, top);
+  return g;
+}
+
+/** Peppermint disc: white cylinder, red rim ring, three red stripe bars. */
+function makePeppermint(): THREE.Group {
+  const g = new THREE.Group();
+  const white = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  const red = new THREE.MeshLambertMaterial({ color: COLORS.candyRed });
+  // Keep the disc small: at sled scale a big standing coin reads as a wheel.
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(ws(3.1), ws(3.1), ws(1.1), 18), white);
+  disc.rotation.x = Math.PI / 2; // stand the coin up, faces along ±z
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(ws(3.1), ws(0.5), 6, 18), red);
+  g.add(disc, rim);
+  for (let i = 0; i < 3; i++) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(ws(5.6), ws(1.0), ws(1.3)), red);
+    bar.rotation.z = (i * Math.PI) / 3;
+    g.add(bar);
+  }
+  g.traverse((m) => { if (m instanceof THREE.Mesh) m.castShadow = true; });
+  return g;
+}
+
+/** Mystery present: red box, yellow ribbon, two bow loops. */
+function makePresent(): THREE.Group {
+  const g = new THREE.Group();
+  const box = new THREE.Mesh(
+    new THREE.BoxGeometry(ws(9), ws(7.5), ws(9)),
+    new THREE.MeshLambertMaterial({ color: COLORS.giftRed }),
+  );
+  box.position.y = ws(3.75);
+  const ribbonMat = new THREE.MeshLambertMaterial({ color: COLORS.giftRibbon });
+  const r1 = new THREE.Mesh(new THREE.BoxGeometry(ws(9.3), ws(7.8), ws(1.8)), ribbonMat);
+  r1.position.y = ws(3.75);
+  const r2 = new THREE.Mesh(new THREE.BoxGeometry(ws(1.8), ws(7.8), ws(9.3)), ribbonMat);
+  r2.position.y = ws(3.75);
+  g.add(box, r1, r2);
+  g.traverse((m) => { if (m instanceof THREE.Mesh) m.castShadow = true; });
+  return g;
+}
+
+/** The clocktower: dark keep, pyramid roof, one amber face toward the course. */
+function makeClocktower(): THREE.Group {
+  const g = new THREE.Group();
+  const keep = new THREE.Mesh(
+    new THREE.BoxGeometry(ws(13), ws(46), ws(13)),
+    new THREE.MeshLambertMaterial({ color: COLORS.tower }),
+  );
+  keep.position.y = ws(23);
+  const roof = new THREE.Mesh(
+    new THREE.ConeGeometry(ws(11), ws(14), 4),
+    new THREE.MeshLambertMaterial({ color: 0x241f33 }),
+  );
+  roof.position.y = ws(46) + ws(7);
+  roof.rotation.y = Math.PI / 4;
+  // The amber face sits just proud of the keep's south wall so the sweeper
+  // approach always catches it; embedded flush, Lambert lighting killed it.
+  const face = new THREE.Mesh(
+    new THREE.CircleGeometry(ws(4.4), 20),
+    new THREE.MeshBasicMaterial({ color: COLORS.amber }),
+  );
+  face.position.set(0, ws(38), ws(7.2));
+  const hands = new THREE.Mesh(
+    new THREE.BoxGeometry(ws(0.5), ws(3.2), ws(0.3)),
+    new THREE.MeshBasicMaterial({ color: 0x2a1608 }),
+  );
+  hands.position.set(0, ws(38.8), ws(7.35));
+  const hands2 = new THREE.Mesh(
+    new THREE.BoxGeometry(ws(2.2), ws(0.5), ws(0.3)),
+    new THREE.MeshBasicMaterial({ color: 0x2a1608 }),
+  );
+  hands2.position.set(ws(0.8), ws(38), ws(7.35));
+  keep.castShadow = true;
+  g.add(keep, roof, face, hands, hands2);
+  return g;
+}
+
+/** The toy workshop: low warm-lit building with a gable roof. */
+function makeWorkshop(): THREE.Group {
+  const g = new THREE.Group();
+  const wall = new THREE.Mesh(
+    new THREE.BoxGeometry(ws(30), ws(10), ws(16)),
+    new THREE.MeshLambertMaterial({ color: COLORS.workshop }),
+  );
+  wall.position.y = ws(5);
+  const roof = new THREE.Mesh(
+    new THREE.CylinderGeometry(ws(9.5), ws(9.5), ws(31), 3, 1),
+    new THREE.MeshLambertMaterial({ color: COLORS.roof }),
+  );
+  roof.rotation.z = Math.PI / 2;
+  roof.rotation.y = Math.PI / 2;
+  roof.position.y = ws(12.4);
+  wall.castShadow = true;
+  const winMat = new THREE.MeshBasicMaterial({ color: COLORS.amber });
+  for (let i = 0; i < 3; i++) {
+    const win = new THREE.Mesh(new THREE.PlaneGeometry(ws(3.4), ws(4.4)), winMat);
+    win.position.set(ws(-8 + i * 8), ws(5.4), ws(8.1));
+    g.add(win);
+  }
+  g.add(wall, roof);
+  return g;
+}
+
+export function buildCourse(track: Track): CourseRefs {
+  const group = new THREE.Group();
+  const L = track.length;
+
+  // Snow field: big enough to read at speed and to reach the horizon.
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(ws(1400), ws(1000)),
+    new THREE.MeshLambertMaterial({ color: COLORS.snow }),
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  group.add(ground);
+
+  // Groomed lavender road with alternating shading patches.
+  const road = ribbon(track, {
+    step: 6,
+    lat0: -HALF_W, lat1: HALF_W,
+    y0: ws(0.3), y1: ws(0.3),
+    color: COLORS.road, altColor: COLORS.roadAlt, altPeriod: 22,
+  });
+  group.add(road);
+
+  // Snowbanks: raised, beveled, alternating patches. Both sides. The bank
+  // profile rises from the road edge to a crest, then falls away outward.
+  for (const side of [-1, 1] as const) {
+    const inner = side * HALF_W;
+    const crest = side * (HALF_W + BANK * 0.55);
+    const outer = side * (HALF_W + BANK);
+    group.add(ribbon(track, {
+      step: 6,
+      lat0: inner, lat1: crest, y0: ws(0.3), y1: ws(2.6),
+      color: COLORS.bankA, altColor: COLORS.bankB, altPeriod: 46,
+    }));
+    group.add(ribbon(track, {
+      step: 6,
+      lat0: crest, lat1: outer, y0: ws(2.6), y1: ws(0.4),
+      color: COLORS.bankB, altColor: COLORS.bankA, altPeriod: 46,
+    }));
+  }
+
+  // The millpond: still turquoise ice inside the sweeper's beveled lip,
+  // with a few pale cracks.
+  const p = track.pond;
+  const ice = new THREE.Mesh(
+    new THREE.CircleGeometry(1, 28),
+    new THREE.MeshLambertMaterial({ color: COLORS.ice }),
+  );
+  ice.scale.set(ws(p.rx), 1, ws(p.ry));
+  ice.rotation.x = -Math.PI / 2;
+  ice.position.set(wx(p.cx), ws(0.3), wz(p.cy));
+  ice.receiveShadow = true;
+  group.add(ice);
+
+  // Beveled lip: a snow ring tilted up around the ice.
+  const lip = new THREE.Mesh(
+    new THREE.RingGeometry(0.92, 1.14, 28),
+    new THREE.MeshLambertMaterial({ color: COLORS.lip }),
+  );
+  lip.scale.set(ws(p.rx), ws(p.ry), 1);
+  lip.rotation.x = -Math.PI / 2 + 0.26;
+  lip.position.set(wx(p.cx), ws(0.9), wz(p.cy));
+  group.add(lip);
+
+  // Pale cracks: a handful of short lines across the ice.
+  {
+    const rng = seededRng(777);
+    const pts: number[] = [];
+    for (let i = 0; i < 6; i++) {
+      const a = rng() * Math.PI * 2;
+      const r0 = ws(p.rx) * (0.15 + rng() * 0.3);
+      const r1 = ws(p.rx) * (0.55 + rng() * 0.35);
+      const a2 = a + (rng() - 0.5) * 0.5;
+      pts.push(
+        wx(p.cx) + Math.cos(a) * r0, ws(0.2), wz(p.cy) + Math.sin(a) * r0 * (p.ry / p.rx),
+        wx(p.cx) + Math.cos(a2) * r1, ws(0.2), wz(p.cy) + Math.sin(a2) * r1 * (p.ry / p.rx),
+      );
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    group.add(new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: COLORS.iceCrack })));
+  }
+
+  // Timber posts on the outside edge: spaced markers that make speed visible.
+  {
+    const postGeo = new THREE.CylinderGeometry(ws(0.7), ws(0.9), ws(6), 5);
+    const postMat = new THREE.MeshLambertMaterial({ color: COLORS.post });
+    const capMat = new THREE.MeshLambertMaterial({ color: COLORS.bankA });
+    const capGeo = new THREE.SphereGeometry(ws(0.95), 6, 4);
+    const n = Math.floor(L / 34);
+    for (let i = 0; i < n; i++) {
+      const s = (i / n) * L;
+      const f = frame(track, s);
+      const lat = -(HALF_W + BANK * 0.8);
+      const post = new THREE.Mesh(postGeo, postMat);
+      post.position.set(f.x + f.nx * ws(lat), ws(3), f.z + f.nz * ws(lat));
+      post.castShadow = true;
+      const cap = new THREE.Mesh(capGeo, capMat);
+      cap.position.set(post.position.x, ws(6.1), post.position.z);
+      group.add(post, cap);
+    }
+  }
+
+  // Firs in a few distinct silhouettes, kept outside the banks.
+  const trees = new THREE.Group();
+  for (const t of makeTrees(track)) {
+    const tree = makeTree(t.size);
+    const f = frame(track, t.s);
+    tree.position.set(f.x + f.nx * ws(t.lat), 0, f.z + f.nz * ws(t.lat));
+    tree.rotation.y = (t.s * 0.7) % (Math.PI * 2);
+    trees.add(tree);
+  }
+  group.add(trees);
+
+  // Landmarks: clocktower with one amber face, workshop with warm windows.
+  const tower = makeClocktower();
+  tower.position.set(wx(599), 0, wz(118));
+  // Face the +z clock dial toward a point on the course (sweeper approach).
+  tower.rotation.y = Math.atan2(wx(455) - wx(599), wz(150) - wz(118));
+  group.add(tower);
+  const workshop = makeWorkshop();
+  workshop.position.set(wx(300), 0, wz(62));
+  group.add(workshop);
+
+  // Checkered finish seam across the course at s=0.
+  {
+    const f0 = frame(track, 0.5);
+    const seam = new THREE.Group();
+    const cols = 8;
+    const cellW = ws((HALF_W * 2) / cols);
+    const cellD = ws(4);
+    for (let i = 0; i < cols; i++) {
+      for (let j = 0; j < 2; j++) {
+        const dark = (i + j) % 2 === 0;
+        const tile = new THREE.Mesh(
+          new THREE.PlaneGeometry(cellW, cellD),
+          new THREE.MeshBasicMaterial({ color: dark ? COLORS.checkA : COLORS.checkB }),
+        );
+        tile.rotation.x = -Math.PI / 2;
+        const lat = -HALF_W + (i + 0.5) * (HALF_W * 2) / cols;
+        tile.position.set(
+          f0.x + f0.nx * ws(lat) + f0.tx * ws((j - 0.5) * 4),
+          ws(0.36),
+          f0.z + f0.nz * ws(lat) + f0.tz * ws((j - 0.5) * 4),
+        );
+        seam.add(tile);
+      }
+    }
+    group.add(seam);
+  }
+
+  // Sector gate lines: faint bars across the course (finish gate is the seam).
+  for (let gi = 1; gi < track.gates.length; gi++) {
+    const g = track.gates[gi];
+    const f = frame(track, g.s);
+    const bar = new THREE.Mesh(
+      new THREE.PlaneGeometry(ws(HALF_W * 2), ws(1.2)),
+      new THREE.MeshBasicMaterial({ color: 0x968cc8, transparent: true, opacity: 0.35 }),
+    );
+    bar.rotation.x = -Math.PI / 2;
+    bar.rotation.z = -Math.atan2(f.tz, f.tx);
+    bar.position.set(f.x, ws(0.34), f.z);
+    group.add(bar);
+  }
+
+  // Chevron boost strip on the inside exit of the sweeper: a glowing cyan
+  // ribbon tangent to the road, with brighter chevron arrows.
+  const { s0, s1, lat: stripLat } = track.boostStrip;
+  const boostMat = new THREE.MeshBasicMaterial({
+    color: COLORS.chevron, transparent: true, opacity: 0.75,
+  });
+  const strip = ribbon(track, {
+    s0, s1, step: 4,
+    lat0: stripLat - 11, lat1: stripLat + 11,
+    y0: ws(0.42), y1: ws(0.42),
+  });
+  strip.material = boostMat;
+  group.add(strip);
+  {
+    const chevMat = new THREE.MeshBasicMaterial({
+      color: 0xb8f7ff, transparent: true, opacity: 0.9, side: THREE.DoubleSide,
+    });
+    const shape = new THREE.Shape();
+    shape.moveTo(-0.8, -0.6);
+    shape.lineTo(0, 0.6);
+    shape.lineTo(0.8, -0.6);
+    shape.lineTo(0, -0.1);
+    shape.closePath();
+    const chevGeo = new THREE.ShapeGeometry(shape);
+    const span = ((s1 - s0) % L + L) % L;
+    const n = Math.max(2, Math.round(span / 9));
+    for (let i = 0; i < n; i++) {
+      const s = s0 + (span * (i + 0.5)) / n;
+      const f = frame(track, s);
+      const chev = new THREE.Mesh(chevGeo, chevMat);
+      chev.scale.setScalar(ws(6));
+      chev.rotation.x = -Math.PI / 2;
+      // Tangent to the road: rotate about Y so the arrow points along travel.
+      chev.rotation.z = Math.atan2(f.tx, -f.tz) + Math.PI;
+      chev.position.set(
+        f.x + f.nx * ws(stripLat), ws(0.5), f.z + f.nz * ws(stripLat),
+      );
+      group.add(chev);
+    }
+  }
+
+  // Pickups: three peppermints on the wide line, one present on the top
+  // straight. Meshes are positioned from the same FeatureSpots the sim uses.
+  const spots: CourseRefs['spots'] = [];
+  for (const spot of track.candySpots) {
+    const mesh = makePeppermint();
+    mesh.position.set(wx(spot.x), ws(4.6), wz(spot.y));
+    mesh.userData.baseY = mesh.position.y;
+    group.add(mesh);
+    spots.push({ mesh, spot, kind: 'candy' });
+  }
+  for (const spot of track.presentSpots) {
+    const mesh = makePresent();
+    mesh.position.set(wx(spot.x), 0, wz(spot.y));
+    mesh.userData.baseY = 0;
+    group.add(mesh);
+    spots.push({ mesh, spot, kind: 'present' });
+  }
+
+  return { group, boostMat, spots, trees };
+}
+
+/** Night sky: gradient-less backdrop, a moon disc and a sparse star field. */
+export function buildSky(): THREE.Group {
+  const g = new THREE.Group();
+  const moon = new THREE.Mesh(
+    new THREE.CircleGeometry(9, 24),
+    new THREE.MeshBasicMaterial({ color: 0xf2f4ff, fog: false }),
+  );
+  moon.position.set(-140, 95, -260);
+  moon.lookAt(0, 0, 0);
+  g.add(moon);
+  const rng = seededRng(1225);
+  const pts: number[] = [];
+  for (let i = 0; i < 220; i++) {
+    const a = rng() * Math.PI * 2;
+    const r = 380 + rng() * 120;
+    const y = 30 + rng() * 260;
+    pts.push(Math.cos(a) * r, y, Math.sin(a) * r);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  g.add(new THREE.Points(geo, new THREE.PointsMaterial({
+    color: 0xf2f4ff, size: 1.6, sizeAttenuation: false, fog: false,
+  })));
+  return g;
+}
+
+/** One moonlight + one soft fill: consistent shadows, quiet snow. */
+export function buildLights(): THREE.Group {
+  const g = new THREE.Group();
+  const hemi = new THREE.HemisphereLight(0x39406e, 0x141830, 0.85);
+  const moonlight = new THREE.DirectionalLight(0xbfd2ff, 1.1);
+  moonlight.position.set(-60, 90, -70);
+  moonlight.castShadow = true;
+  moonlight.shadow.mapSize.set(2048, 2048);
+  const cam = moonlight.shadow.camera;
+  cam.left = -160; cam.right = 160; cam.top = 160; cam.bottom = -160;
+  cam.near = 10; cam.far = 400;
+  g.add(hemi, moonlight);
+  return g;
+}
