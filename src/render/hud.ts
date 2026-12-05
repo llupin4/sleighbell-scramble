@@ -3,9 +3,18 @@
 // calls, so the existing stub-ctx tests can assert on it without a GPU.
 
 import type { Sim, Racer } from '../game/sim';
+import type { ItemKind } from '../game/sim';
 import { characterById } from '../game/roster';
 import { CANDY } from '../game/constants';
-import { PALETTE } from './scene';
+import { drawSledSprite, PALETTE } from './scene';
+import { drawPeppermint2D } from './three/pickupart';
+
+/** The bundled fun font, with a sane fallback until it loads. */
+export const HUD_FONT = '"Baloo 2", "Trebuchet MS", monospace';
+
+function font(weight: number, size: number): string {
+  return `${weight} ${size}px ${HUD_FONT}`;
+}
 
 export const P_COLORS = ['#ffd23f', '#41d6ff'];
 
@@ -19,9 +28,56 @@ function formatClock(seconds: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
+/** A rounded themed panel: fill plus border in one path. */
+function panel(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+  fill: string,
+  stroke: string,
+): void {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arc(x + w - r, y + r, r, -Math.PI / 2, 0);
+  ctx.arc(x + w - r, y + h - r, r, 0, Math.PI / 2);
+  ctx.arc(x + r, y + h - r, r, Math.PI / 2, Math.PI);
+  ctx.arc(x + r, y + r, r, Math.PI, Math.PI * 1.5);
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+}
+
+/** The held-item glyph, centred on (cx, cy), about 14px tall. */
+function drawItemIcon(ctx: CanvasRenderingContext2D, cx: number, cy: number, item: ItemKind): void {
+  if (item === 'puff') {
+    ctx.fillStyle = '#eef3fb';
+    ctx.beginPath();
+    ctx.arc(cx - 2, cy + 1, 3.4, 0, Math.PI * 2);
+    ctx.arc(cx + 2.5, cy - 1, 4, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.fillStyle = '#ffd23f';
+    ctx.beginPath();
+    ctx.arc(cx, cy - 2, 4.4, Math.PI, 0);
+    ctx.lineTo(cx + 4.4, cy + 2);
+    ctx.lineTo(cx, cy + 6);
+    ctx.lineTo(cx - 4.4, cy + 2);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
 /**
- * One player's HUD bar at the top of viewport rect (x, y, w). Uses actual
- * race state: place, lap, the six-candy cap and the held item.
+ * One player's HUD inside viewport rect (x, y, w, h): a place-and-clock
+ * banner top middle, the racer's card top right, the held item bottom left
+ * and three peppermint boost icons bottom right. Themed rounded panels in
+ * the bundled fun font instead of the old programmer-art top bar.
  */
 export function drawHudBar(
   ctx: CanvasRenderingContext2D,
@@ -30,124 +86,106 @@ export function drawHudBar(
   x: number,
   y: number,
   w: number,
+  h: number,
+  now: number,
 ): void {
   const color = P_COLORS[focus.slot] ?? P_COLORS[0];
-  ctx.fillStyle = 'rgba(20, 26, 53, 0.85)';
-  ctx.fillRect(x, y, w, 30);
-  ctx.fillStyle = 'rgba(255,255,255,0.08)';
-  ctx.fillRect(x, y + 29, w, 1);
 
-  ctx.font = 'bold 10px monospace';
-  ctx.textAlign = 'left';
-  ctx.fillStyle = color;
-  ctx.fillText(`P${focus.slot + 1}`, x + 8, y + 12);
-  ctx.fillStyle = '#f2f4ff';
-  ctx.fillText(characterById(focus.character).name.split(' ')[0].toUpperCase(), x + 8, y + 24);
-
+  // Top middle: clock over place and lap.
+  const bw = 148;
+  const bh = 40;
+  const bx = x + w / 2 - bw / 2;
+  const by = y + 6;
+  panel(ctx, bx, by, bw, bh, 9, 'rgba(16, 20, 44, 0.82)', 'rgba(255, 210, 63, 0.4)');
   const urgent = sim.timeLeft <= 10 && sim.phase === 'racing';
   ctx.textAlign = 'center';
-  ctx.font = 'bold 13px monospace';
+  ctx.font = font(800, 20);
   ctx.fillStyle = urgent ? '#ff6b6b' : '#f2f4ff';
-  ctx.fillText(formatClock(sim.timeLeft), x + w / 2, y + 13);
-  ctx.font = 'bold 10px monospace';
-  ctx.fillText(`${ordinal(focus.place)}  LAP ${Math.min(focus.laps + 1, 99)}`, x + w / 2, y + 25);
+  ctx.fillText(formatClock(sim.timeLeft), bx + bw / 2, by + 22);
+  ctx.font = font(600, 10);
+  ctx.fillStyle = '#aab3d9';
+  ctx.fillText(`${ordinal(focus.place)} · LAP ${Math.min(focus.laps + 1, 99)}`, bx + bw / 2, by + 34);
 
-  drawPickupCluster(ctx, focus, x, y, w);
+  // Top right: the racer's card with a front-facing bust.
+  const cs = 46;
+  const cx = x + w - cs - 8;
+  const cy = y + 6;
+  panel(ctx, cx, cy, cs, cs, 9, 'rgba(16, 20, 44, 0.82)', color);
+  // No clip: the sprite is scaled to sit inside the card, and the stub ctx
+  // in tests has no clip.
+  ctx.save();
+  ctx.translate(cx + cs / 2, cy + cs / 2 + 3);
+  ctx.rotate(-Math.PI / 2); // face up, like the menu portraits
+  drawSledSprite(ctx, characterById(focus.character), {
+    speed01: 0.2,
+    scarfWave: 1.2 + 0.3 * Math.sin(now * 2),
+    scale: 1.35,
+  });
+  ctx.restore();
+  ctx.textAlign = 'left';
+  ctx.font = font(800, 9);
+  ctx.fillStyle = color;
+  ctx.fillText(`P${focus.slot + 1}`, cx + 4, cy + 11);
+
+  // Bottom left: the held item, its name and its key.
+  const itemKey = focus.slot === 0 ? 'SHIFT' : 'ENTER';
+  const iw = 128;
+  const ih = 38;
+  const ix = x + 8;
+  const iy = y + h - ih - 8;
+  panel(ctx, ix, iy, iw, ih, 9, 'rgba(16, 20, 44, 0.82)', focus.item === null ? 'rgba(242,244,255,0.25)' : 'rgba(242,244,255,0.6)');
+  drawItemIcon(ctx, ix + 14, iy + ih / 2, focus.item ?? 'puff');
+  if (focus.item === null) ctx.globalAlpha = 0.55;
+  ctx.font = font(800, 11);
+  ctx.fillStyle = focus.item === null ? 'rgba(242,244,255,0.6)' : focus.item === 'shield' ? '#ffd23f' : '#eef3fb';
+  ctx.fillText(focus.item === null ? 'NO ITEM' : focus.item.toUpperCase(), ix + 26, iy + ih / 2 + 4);
+  ctx.globalAlpha = 1;
+  drawKeyCap(ctx, ix + iw - capWidth(itemKey) - 6, iy + ih / 2 + 3, itemKey, focus.item !== null);
+
+  // Bottom right: three peppermints toward the boost, flashing when ready.
+  const boostKey = focus.slot === 0 ? 'W' : '↑';
+  const ready = focus.candy >= CANDY.cost;
+  const icon = 20;
+  const gap = 4;
+  const capW = capWidth(boostKey);
+  const clusterW = 3 * icon + 2 * gap + 6 + capW;
+  const bxr = x + w - clusterW - 8;
+  const byr = y + h - ih - 8;
+  if (ready) {
+    // Gentle flash so an affordable boost never waits to be noticed.
+    const pulse = 0.1 + 0.1 * (0.5 + 0.5 * Math.sin(now * 5));
+    panel(ctx, bxr, byr, clusterW, ih, 9, `rgba(255, 210, 63, ${pulse.toFixed(3)})`, 'rgba(255, 210, 63, 0.85)');
+  }
+  const filled = Math.min(focus.candy, CANDY.cost);
+  for (let i = 0; i < CANDY.cost; i++) {
+    ctx.save();
+    ctx.translate(bxr + 6 + i * (icon + gap), byr + (ih - icon) / 2);
+    if (i >= filled) ctx.globalAlpha = 0.25;
+    drawPeppermint2D(ctx, icon);
+    ctx.restore();
+  }
+  drawKeyCap(ctx, bxr + 6 + 3 * (icon + gap) + 2, byr + ih / 2 + 3, boostKey, ready);
+  ctx.textAlign = 'left';
 }
 
-/** Width of a key cap for a label at the HUD's 7px bold monospace. */
+/** Width of a key cap for a label at the HUD's 8px fun font. */
 function capWidth(label: string): number {
-  return label.length * 4.4 + 7;
+  return label.length * 5.2 + 8;
 }
 
 /** A small bordered key cap, e.g. [W] or [SHIFT]. */
-function drawKeyCap(ctx: CanvasRenderingContext2D, cx: number, cy: number, label: string, hot: boolean): number {
+function drawKeyCap(ctx: CanvasRenderingContext2D, cx: number, cy: number, label: string, hot: boolean): void {
   const cw = capWidth(label);
-  ctx.fillStyle = hot ? 'rgba(255,210,63,0.16)' : 'rgba(242,244,255,0.08)';
-  ctx.fillRect(cx, cy - 6, cw, 10);
+  // Solid dark fill so the cap stays readable over the flashing boost panel.
+  ctx.fillStyle = hot ? 'rgba(16,20,44,0.9)' : 'rgba(242,244,255,0.08)';
+  ctx.fillRect(cx, cy - 7, cw, 12);
   ctx.strokeStyle = hot ? 'rgba(255,210,63,0.85)' : 'rgba(242,244,255,0.3)';
   ctx.lineWidth = 1;
-  ctx.strokeRect(cx + 0.5, cy - 5.5, cw - 1, 9);
+  ctx.strokeRect(cx + 0.5, cy - 6.5, cw - 1, 11);
   ctx.fillStyle = hot ? '#ffd23f' : 'rgba(242,244,255,0.6)';
-  ctx.font = 'bold 7px monospace';
+  ctx.font = font(800, 8);
   ctx.textAlign = 'center';
   ctx.fillText(label, cx + cw / 2, cy + 2);
-  ctx.textAlign = 'left';
-  return cw;
-}
-
-/**
- * Right-hand cluster: what the candy dots buy, which key spends them, which
- * item is held and which key uses it. Two labelled rows so the bar reads
- * "BOOST [W] 6 dots" over "PUFF [SHIFT]" without guessing.
- */
-export function drawPickupCluster(
-  ctx: CanvasRenderingContext2D,
-  focus: Racer,
-  x: number,
-  y: number,
-  w: number,
-): void {
-  const boostKey = focus.slot === 0 ? 'W' : '↑';
-  const itemKey = focus.slot === 0 ? 'SHIFT' : 'ENTER';
-  const ready = focus.candy >= CANDY.cost;
-  const dotR = 2.6;
-  const dotsW = 5 * 7;
-  const boostW = 26; // 'BOOST' at bold 8px monospace
-
-  // Row 1: dots, BOOST label, boost key cap.
-  let cx = x + w - 6 - capWidth(boostKey);
-  const cy1 = y + 11;
-  drawKeyCap(ctx, cx, cy1, boostKey, ready);
-  cx -= 4 + boostW;
-  ctx.font = 'bold 8px monospace';
-  ctx.textAlign = 'left';
-  ctx.fillStyle = ready ? '#ffd23f' : 'rgba(242,244,255,0.55)';
-  ctx.fillText(`BOOST ${focus.candy}/${CANDY.cost}`, cx - boostW + 4, cy1 + 3);
-  cx -= 4 + dotsW;
-  for (let i = 0; i < 6; i++) {
-    ctx.beginPath();
-    ctx.arc(cx + 3 + i * 7, cy1, dotR, 0, Math.PI * 2);
-    if (i < focus.candy) {
-      ctx.fillStyle = '#ff6b81';
-      ctx.fill();
-    } else {
-      ctx.strokeStyle = 'rgba(242,244,255,0.35)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-    }
-  }
-
-  // Row 2: held item icon, name and its key cap.
-  cx = x + w - 6 - capWidth(itemKey);
-  const cy2 = y + 24;
-  drawKeyCap(ctx, cx, cy2, itemKey, focus.item !== null);
-  const name = focus.item === 'puff' ? 'PUFF' : focus.item === 'shield' ? 'SHIELD' : 'NO ITEM';
-  const nameW = name.length * 4.8;
-  cx -= 4 + nameW;
-  ctx.font = 'bold 8px monospace';
-  ctx.textAlign = 'left';
-  ctx.fillStyle = focus.item === null ? 'rgba(242,244,255,0.4)' : focus.item === 'shield' ? '#ffd23f' : '#eef3fb';
-  ctx.fillText(name, cx, cy2 + 3);
-  cx -= 4 + 12;
-  ctx.strokeStyle = focus.item === null ? 'rgba(242,244,255,0.3)' : 'rgba(242,244,255,0.6)';
-  ctx.lineWidth = 1;
-  ctx.strokeRect(cx + 0.5, cy2 - 5.5, 12, 10);
-  if (focus.item === 'puff') {
-    ctx.fillStyle = '#eef3fb';
-    ctx.beginPath();
-    ctx.arc(cx + 4, cy2, 2.2, 0, Math.PI * 2);
-    ctx.arc(cx + 8, cy2 - 1, 2.6, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (focus.item === 'shield') {
-    ctx.fillStyle = '#ffd23f';
-    ctx.beginPath();
-    ctx.arc(cx + 6, cy2 - 2, 3, Math.PI, 0);
-    ctx.lineTo(cx + 9, cy2 + 2);
-    ctx.lineTo(cx + 3, cy2 + 2);
-    ctx.closePath();
-    ctx.fill();
-  }
   ctx.textAlign = 'left';
 }
 
@@ -164,10 +202,10 @@ export function drawItemToast(
 ): void {
   ctx.save();
   ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-  ctx.font = 'bold 11px monospace';
+  ctx.font = font(800, 12);
   ctx.textAlign = 'center';
   // Estimated width keeps the toast drawable on the stub ctx in tests.
-  const wBox = text.length * 6.6 + 20;
+  const wBox = text.length * 7.2 + 20;
   ctx.fillStyle = 'rgba(10, 14, 30, 0.75)';
   ctx.fillRect(cx - wBox / 2, cy - 10, wBox, 18);
   ctx.strokeStyle = 'rgba(255,210,63,0.7)';
@@ -187,13 +225,13 @@ export function drawCountdown(ctx: CanvasRenderingContext2D, w: number, h: numbe
   ctx.fillRect(0, 0, w, h);
   ctx.textAlign = 'center';
   ctx.fillStyle = PALETTE.hudText;
-  ctx.font = 'bold 12px monospace';
+  ctx.font = font(800, 13);
   ctx.fillText('GET READY', w / 2, h / 2 - 34);
   ctx.save();
   ctx.translate(w / 2, h / 2);
   const pop = 1 + (1 - frac) * 0.15;
   ctx.scale(pop, pop);
-  ctx.font = 'bold 44px monospace';
+  ctx.font = font(800, 46);
   ctx.fillStyle = n <= 1 ? '#7fe07f' : PALETTE.hudText;
   ctx.fillText(String(Math.max(1, n)), 0, 16);
   ctx.restore();
@@ -207,9 +245,9 @@ export function drawBellBanner(ctx: CanvasRenderingContext2D, w: number, h: numb
   ctx.fillRect(0, 0, w, h);
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ffd23f';
-  ctx.font = 'bold 28px monospace';
+  ctx.font = font(800, 30);
   ctx.fillText("TIME'S UP!", w / 2, h / 2 - 4);
-  ctx.font = '11px monospace';
+  ctx.font = font(600, 12);
   ctx.fillStyle = PALETTE.hudText;
   ctx.fillText('THE BELL RINGS — STANDINGS FROZEN', w / 2, h / 2 + 16);
   ctx.textAlign = 'left';

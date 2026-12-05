@@ -350,7 +350,7 @@ export class Renderer {
     humans.forEach((focus, i) => {
       const r = rects[i];
       if (!r) return;
-      drawHudBar(ctx, sim, focus, r.x, r.y, r.w);
+      drawHudBar(ctx, sim, focus, r.x, r.y, r.w, r.h, state.now);
       // A toast when the held item changes, so the key and the effect are
       // learned at pickup time, not only from the controls screen.
       const slot = focus.slot;

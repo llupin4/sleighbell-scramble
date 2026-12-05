@@ -86,6 +86,12 @@ class Game {
       onOpenAbout: () => this.open('about'),
     });
     this.input.attach();
+    // The HUD canvas draws with the bundled fun font; kick the load so the
+    // first race frames are not stuck on the fallback face.
+    if (typeof document !== 'undefined' && document.fonts) {
+      document.fonts.load('800 20px "Baloo 2"').catch(() => {});
+      document.fonts.load('600 10px "Baloo 2"').catch(() => {});
+    }
     this.input.onBlur = () => {
       // Losing focus clears input (done by InputManager) and pauses the race.
       if (this.sim && this.sim.phase !== 'finished') this.setPaused(true);

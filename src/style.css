@@ -1,5 +1,14 @@
 /* Sleighbell Scramble — winter-night menu styling over the pixel canvas. */
 
+/* Bundled locally (SIL OFL) so static hosting under a subdirectory works. */
+@font-face {
+  font-family: 'Baloo 2';
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url('./assets/fonts/baloo2.woff2') format('woff2');
+}
+
 * {
   box-sizing: border-box;
 }
@@ -11,7 +20,7 @@ body {
   height: 100%;
   background: #0b0e1d;
   color: #f2f4ff;
-  font-family: 'Courier New', Courier, monospace;
+  font-family: 'Baloo 2', 'Trebuchet MS', sans-serif;
   overflow: hidden;
 }
 

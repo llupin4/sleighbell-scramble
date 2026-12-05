@@ -219,7 +219,7 @@ describe('split-screen viewports', () => {
     const ctx = makeStubCtx();
     const rects = splitRects(640, 360, 2);
     [sim.racers[0], sim.racers[1]].forEach((focus, i) => {
-      drawHudBar(ctx, sim, focus, rects[i].x, rects[i].y, rects[i].w);
+      drawHudBar(ctx, sim, focus, rects[i].x, rects[i].y, rects[i].w, rects[i].h, 0);
     });
     const texts = ctx.calls.filter((c) => c.op === 'fillText' && c.style).map((c) => c.style!);
     expect(texts).toContain('P1');
@@ -344,45 +344,36 @@ function makeStubCtx() {
 }
 
 describe('HUD overlay', () => {
-  it('shows the six-candy cap and the held item', () => {
+  it('shows the clock, place, held item and boost key', () => {
     const sim = makeSim(1);
     const r = sim.racers[0];
     r.candy = 6;
     r.item = 'shield';
     const ctx = makeStubCtx();
-    drawHudBar(ctx, sim, r, 0, 0, 640);
-    // Six candy dots, always drawn whether filled or not.
-    const arcs = ctx.calls.filter((c) => c.op === 'arc');
-    expect(arcs.length).toBeGreaterThanOrEqual(6);
+    drawHudBar(ctx, sim, r, 0, 0, 640, 360, 0);
     const texts = ctx.calls.filter((c) => c.op === 'fillText' && c.style).map((c) => c.style!);
-    expect(texts.some((t) => t.startsWith('P1'))).toBe(true);
+    expect(texts).toContain('2:00');
     expect(texts.some((t) => t.includes('LAP'))).toBe(true);
-    // The held-item box is stroked.
-    expect(ctx.calls.some((c) => c.op === 'strokeRect')).toBe(true);
+    expect(texts).toContain('SHIELD');
+    expect(texts).toContain('SHIFT');
+    expect(texts).toContain('W');
+    expect(texts).toContain('P1');
+    // Three peppermint boost icons are always drawn, filled or dimmed.
+    expect(ctx.calls.filter((c) => c.op === 'arc').length).toBeGreaterThanOrEqual(3);
     expect(ctx.badArgs).toBe(0);
   });
 
-  it('names the held item, its key and what the candy buys', () => {
+  it('gives P2 its own keys and an empty slot label', () => {
     const sim = makeSim(2);
-    const r = sim.racers[0];
-    r.candy = 3;
-    r.item = 'puff';
+    sim.racers[1].isHuman = true;
+    sim.racers[1].slot = 1;
     const ctx = makeStubCtx();
-    drawHudBar(ctx, sim, r, 0, 0, 640);
+    drawHudBar(ctx, sim, sim.racers[1], 0, 0, 640, 360, 0);
     const texts = ctx.calls.filter((c) => c.op === 'fillText' && c.style).map((c) => c.style!);
-    expect(texts.some((t) => t.startsWith('BOOST 3/3'))).toBe(true);
-    expect(texts).toContain('PUFF');
-    expect(texts).toContain('W');
-    expect(texts).toContain('SHIFT');
+    expect(texts).toContain('ENTER');
+    expect(texts).toContain('NO ITEM');
+    expect(texts).toContain('P2');
     expect(ctx.badArgs).toBe(0);
-
-    // P2 sees its own key caps.
-    const ctx2 = makeStubCtx();
-    drawHudBar(ctx2, sim, sim.racers[1], 0, 0, 640);
-    const texts2 = ctx2.calls.filter((c) => c.op === 'fillText' && c.style).map((c) => c.style!);
-    expect(texts2).toContain('ENTER');
-    expect(texts2).toContain('NO ITEM');
-    expect(ctx2.badArgs).toBe(0);
   });
 
   it('draws the pickup toast without NaN', () => {
