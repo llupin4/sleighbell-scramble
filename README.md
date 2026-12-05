@@ -1,6 +1,6 @@
 # Sleighbell Scramble
 
-![Sleighbell Scramble: the Clocktower Common circuit under a midnight sky](docs/splash.svg)
+![Sleighbell Scramble: sleds racing across the midnight pond](docs/splash.svg)
 
 A two-minute sledding race around Clocktower Common's frozen millpond. Race
 Solo or couch Two Players against CPU rivals. A Three.js low-poly 3D course
