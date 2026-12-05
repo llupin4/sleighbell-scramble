@@ -106,20 +106,25 @@ export class Ui {
     const table = el('table', 'results');
     panel.appendChild(table);
     const head = table.createTHead().insertRow();
-    for (const t of ['Place', 'Racer', 'Laps', 'Points']) th(head, t);
+    for (const t of ['Place', 'Racer', 'Laps', 'Lap Pts', 'Finish Bonus', 'Points']) th(head, t);
     const body = table.createTBody();
     const sorted = [...results].sort((a, b) => a.place - b.place);
     for (const r of sorted) {
       const row = body.insertRow();
       if (r.isHuman) row.className = 'human-row';
+      // Lap points and the finish bonus stay separate columns so a player
+      // can see what the placement was actually worth.
+      const lapPts = r.laps * SCORE.perLap;
+      const bonus = SCORE.placeBonus[r.place - 1] ?? 0;
       td(row, ordinal(r.place));
       td(row, characterById(r.character).name + (r.isHuman ? ` (P${r.slot + 1})` : ''));
       td(row, String(r.laps));
+      td(row, String(lapPts));
+      td(row, String(bonus));
       td(row, String(r.points));
       if (r.isHuman) {
-        const bonus = SCORE.placeBonus[r.place - 1];
         txt(panel, 'p', 'breakdown',
-          `P${r.slot + 1}: ${r.laps} × ${SCORE.perLap} + ${ordinal(r.place)} bonus ${bonus} = ${r.points} points`);
+          `P${r.slot + 1}: ${r.laps} × ${SCORE.perLap} = ${lapPts} lap points + ${ordinal(r.place)} finish bonus ${bonus} = ${r.points} points`);
       }
     }
 

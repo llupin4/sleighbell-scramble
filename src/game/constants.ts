@@ -123,8 +123,10 @@ export const BOT = {
 };
 
 export const SCORE = {
-  perLap: 1000,
-  placeBonus: [600, 350, 200, 0, 0, 0],
+  /** Points per completed lap; laps carry the score, the bonus separates ties. */
+  perLap: 100,
+  /** Finish bonus for 1st through 6th. */
+  placeBonus: [400, 250, 150, 90, 50, 20],
 };
 
 export const STORAGE_KEY = 'sleighbell-scramble.scores.v1';

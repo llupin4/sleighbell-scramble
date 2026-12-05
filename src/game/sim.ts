@@ -121,9 +121,9 @@ export interface RaceResult {
   slot: number;
 }
 
-/** Pure scoring rule: 1,000 per completed lap plus the place bonus. */
+/** Pure scoring rule: 100 per completed lap plus the finish bonus. */
 export function pointsFor(laps: number, place: number): number {
-  return SCORE.perLap * laps + SCORE.placeBonus[place - 1];
+  return SCORE.perLap * laps + (SCORE.placeBonus[place - 1] ?? 0);
 }
 
 export class Sim {

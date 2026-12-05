@@ -34,7 +34,7 @@ A present fills one empty slot with an equal chance of Snow Puff or Bell Shield.
 ## Laps, place and points
 Start at zero completed laps. A lap requires every sector gate in order followed by a forward finish crossing. The grid release earns nothing. Rank by completed laps, then cleared sectors, then distance along the current sector. Resolve an exact tie by original grid order. Recovery returns a stranded racer to its last valid gate without awarding progress.
 
-At the bell freeze standings. Award 1,000 points per completed lap plus 600 for first, 350 for second, 200 for third, zero for fourth through sixth. Four laps in second earns 4,350. Five laps in sixth earns 5,000. Partial laps determine place only. Countdown and pauses consume no race time.
+At the bell freeze standings. Award 100 points per completed lap plus a finish bonus of 400 / 250 / 150 / 90 / 50 / 20 for first through sixth; the results screen shows lap points and the finish bonus as separate columns. A six-lap finish earns 1,000 / 850 / 750 / 690 / 650 / 620. Partial laps determine place only. Countdown and pauses consume no race time.
 
 ## First release
 Ship one polished circuit, solo, simultaneous two-player racing, and persistent local scores. A successful playtest includes one complete race in each mode, an independent input check, a rematch and two human scores surviving refresh. Target smooth 60 Hz desktop play. Extra tracks, online play and unlocks can wait.

@@ -32,13 +32,24 @@ function rec(over: Partial<ScoreRecord> = {}): ScoreRecord {
 
 describe('podium arithmetic', () => {
   it('matches the design examples', () => {
-    // Four laps in second earns 4,350.
-    expect(pointsFor(4, 2)).toBe(4350);
-    // Five laps in sixth earns 5,000.
-    expect(pointsFor(5, 6)).toBe(5000);
-    expect(pointsFor(0, 1)).toBe(600);
-    expect(pointsFor(3, 3)).toBe(3200);
-    expect(pointsFor(2, 4)).toBe(2000);
+    // 100 a lap plus the 400/250/150/90/50/20 finish bonuses.
+    expect(pointsFor(4, 2)).toBe(650);
+    expect(pointsFor(5, 6)).toBe(520);
+    expect(pointsFor(0, 1)).toBe(400);
+    expect(pointsFor(3, 3)).toBe(450);
+    expect(pointsFor(2, 4)).toBe(290);
+  });
+
+  it('scores a six-lap finish 1,000 / 850 / 750 / 690 / 650 / 620', () => {
+    const expected = [1000, 850, 750, 690, 650, 620];
+    for (let place = 1; place <= 6; place++) {
+      expect(pointsFor(6, place)).toBe(expected[place - 1]);
+    }
+  });
+
+  it('never returns NaN, even for an out-of-range place', () => {
+    expect(pointsFor(3, 7)).toBe(300);
+    expect(pointsFor(3, 0)).toBe(300);
   });
 });
 
