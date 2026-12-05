@@ -1,12 +1,13 @@
-// The Moonlit Pond Bend course as real geometry, generated once from the
-// track's sampled centreline. Rendering, bot routes, gates and adjudication
-// all read the same Track data, so the road you see is the road that scores.
+// A course as real geometry, generated from the track's sampled centreline.
+// Rendering, bot routes, gates and adjudication all read the same Track data,
+// so the road you see is the road that scores.
 //
 // Everything is low-poly and simple-material: one lavender groomed ribbon
-// between raised snowbanks, a beveled lip dropping to turquoise ice, timber
-// posts for speed, grouped firs, and two landmarks (the clocktower's amber
-// face, the workshop's warm window). No DOM access here — the scene graph
-// builds headlessly so tests can assert on world positions.
+// between raised snowbanks, timber posts for speed, grouped firs, and the
+// landmarks the course def places beside it (millpond ice, the clocktower's
+// amber face, the workshop's warm window). A course may carry none of them.
+// No DOM access here — the scene graph builds headlessly so tests can assert
+// on world positions.
 
 import * as THREE from 'three';
 import { Track, HALF_W, BANK, type FeatureSpot } from '../../game/track';
@@ -50,10 +51,11 @@ export interface CourseRefs {
   spots: Array<{ mesh: THREE.Object3D; spot: FeatureSpot; kind: 'candy' | 'present' }>;
   /** Trees for cheap sway, optional. */
   trees: THREE.Group;
-  /** Clocktower hands, driven by the race clock each frame. */
-  clock: { minute: THREE.Object3D; hour: THREE.Object3D };
-  /** Workshop window material: the conditions preset brightens it at night. */
-  windows: THREE.MeshBasicMaterial;
+  /** Clocktower hands, driven by the race clock each frame. Null when the
+   *  course has no tower, so the renderer only animates one it has. */
+  clock: { minute: THREE.Object3D; hour: THREE.Object3D } | null;
+  /** Every warm window on the course: the conditions preset re-tints them. */
+  windows: THREE.MeshBasicMaterial[];
   /** Shared fir materials: the conditions preset re-tints the forest. */
   firs: { low: THREE.MeshLambertMaterial; top: THREE.MeshBasicMaterial };
 }
@@ -342,46 +344,48 @@ export function buildCourse(track: Track): CourseRefs {
     }));
   }
 
-  // The millpond: still turquoise ice inside the sweeper's beveled lip,
-  // with a few pale cracks.
-  const p = track.pond;
-  const ice = new THREE.Mesh(
-    new THREE.CircleGeometry(1, 28),
-    new THREE.MeshLambertMaterial({ color: COLORS.ice }),
-  );
-  ice.scale.set(ws(p.rx), 1, ws(p.ry));
-  ice.rotation.x = -Math.PI / 2;
-  ice.position.set(wx(p.cx), ws(0.3), wz(p.cy));
-  ice.receiveShadow = true;
-  group.add(ice);
+  // The millpond, when the course has one: still turquoise ice inside the
+  // sweeper's beveled lip, with a few pale cracks.
+  const p = track.sceneryOf('pond');
+  if (p) {
+    const ice = new THREE.Mesh(
+      new THREE.CircleGeometry(1, 28),
+      new THREE.MeshLambertMaterial({ color: COLORS.ice }),
+    );
+    ice.scale.set(ws(p.rx), 1, ws(p.ry));
+    ice.rotation.x = -Math.PI / 2;
+    ice.position.set(wx(p.x), ws(0.3), wz(p.y));
+    ice.receiveShadow = true;
+    group.add(ice);
 
-  // Beveled lip: a snow ring tilted up around the ice.
-  const lip = new THREE.Mesh(
-    new THREE.RingGeometry(0.92, 1.14, 28),
-    new THREE.MeshLambertMaterial({ color: COLORS.lip }),
-  );
-  lip.scale.set(ws(p.rx), ws(p.ry), 1);
-  lip.rotation.x = -Math.PI / 2 + 0.26;
-  lip.position.set(wx(p.cx), ws(0.9), wz(p.cy));
-  group.add(lip);
+    // Beveled lip: a snow ring tilted up around the ice.
+    const lip = new THREE.Mesh(
+      new THREE.RingGeometry(0.92, 1.14, 28),
+      new THREE.MeshLambertMaterial({ color: COLORS.lip }),
+    );
+    lip.scale.set(ws(p.rx), ws(p.ry), 1);
+    lip.rotation.x = -Math.PI / 2 + 0.26;
+    lip.position.set(wx(p.x), ws(0.9), wz(p.y));
+    group.add(lip);
 
-  // Pale cracks: a handful of short lines across the ice.
-  {
-    const rng = seededRng(777);
-    const pts: number[] = [];
-    for (let i = 0; i < 6; i++) {
-      const a = rng() * Math.PI * 2;
-      const r0 = ws(p.rx) * (0.15 + rng() * 0.3);
-      const r1 = ws(p.rx) * (0.55 + rng() * 0.35);
-      const a2 = a + (rng() - 0.5) * 0.5;
-      pts.push(
-        wx(p.cx) + Math.cos(a) * r0, ws(0.2), wz(p.cy) + Math.sin(a) * r0 * (p.ry / p.rx),
-        wx(p.cx) + Math.cos(a2) * r1, ws(0.2), wz(p.cy) + Math.sin(a2) * r1 * (p.ry / p.rx),
-      );
+    // Pale cracks: a handful of short lines across the ice.
+    {
+      const rng = seededRng(777);
+      const pts: number[] = [];
+      for (let i = 0; i < 6; i++) {
+        const a = rng() * Math.PI * 2;
+        const r0 = ws(p.rx) * (0.15 + rng() * 0.3);
+        const r1 = ws(p.rx) * (0.55 + rng() * 0.35);
+        const a2 = a + (rng() - 0.5) * 0.5;
+        pts.push(
+          wx(p.x) + Math.cos(a) * r0, ws(0.2), wz(p.y) + Math.sin(a) * r0 * (p.ry / p.rx),
+          wx(p.x) + Math.cos(a2) * r1, ws(0.2), wz(p.y) + Math.sin(a2) * r1 * (p.ry / p.rx),
+        );
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+      group.add(new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: COLORS.iceCrack })));
     }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-    group.add(new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: COLORS.iceCrack })));
   }
 
   // Timber posts on the outside edge: spaced markers that make speed visible.
@@ -421,16 +425,28 @@ export function buildCourse(track: Track): CourseRefs {
   }
   group.add(trees);
 
-  // Landmarks: clocktower with one amber face, workshop with warm windows.
-  const tower = makeClocktower();
-  tower.position.set(wx(599), 0, wz(118));
-  // Face the +z clock dial toward a point on the course (sweeper approach).
-  tower.rotation.y = Math.atan2(wx(455) - wx(599), wz(150) - wz(118));
-  group.add(tower);
-  const clock = tower.userData.clock as { minute: THREE.Object3D; hour: THREE.Object3D };
-  const workshop = makeWorkshop();
-  workshop.position.set(wx(300), 0, wz(62));
-  group.add(workshop);
+  // Landmarks the def places beside the course: a clocktower with one amber
+  // face and a workshop with warm windows. Either may be missing.
+  let clock: CourseRefs['clock'] = null;
+  const towerSpot = track.sceneryOf('tower');
+  if (towerSpot) {
+    const tower = makeClocktower();
+    tower.position.set(wx(towerSpot.x), 0, wz(towerSpot.y));
+    // Face the +z clock dial toward the point the def names.
+    tower.rotation.y = Math.atan2(
+      wx(towerSpot.faceX) - wx(towerSpot.x), wz(towerSpot.faceY) - wz(towerSpot.y),
+    );
+    group.add(tower);
+    clock = tower.userData.clock as { minute: THREE.Object3D; hour: THREE.Object3D };
+  }
+  const windows: THREE.MeshBasicMaterial[] = [];
+  const workshopSpot = track.sceneryOf('workshop');
+  if (workshopSpot) {
+    const workshop = makeWorkshop();
+    workshop.position.set(wx(workshopSpot.x), 0, wz(workshopSpot.y));
+    group.add(workshop);
+    windows.push(workshop.userData.windows);
+  }
 
   // Checkered finish seam across the course at s=0. Tiles are laid out in a
   // local frame (x = across the road, z = along it) and the whole seam is
@@ -548,7 +564,7 @@ export function buildCourse(track: Track): CourseRefs {
 
   return {
     group, boostMat, spots, trees, clock,
-    windows: workshop.userData.windows,
+    windows,
     firs: { low: treeMats.low, top: treeMats.top },
   };
 }

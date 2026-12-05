@@ -337,7 +337,7 @@ export class Renderer {
     sky.sun.visible = t.sun;
     sky.moon.visible = t.moon;
     sky.stars.visible = t.stars;
-    this.course.windows.color.set(t.windowColor);
+    for (const mat of this.course.windows) mat.color.set(t.windowColor);
     this.course.firs.low.color.set(t.firLow);
     this.course.firs.top.color.set(t.firTop);
     this.snow.setWeather(weather);
@@ -389,14 +389,17 @@ export class Renderer {
     this.course.boostMat.opacity = 0.55 + 0.35 * Math.sin(now * 8);
     // The tower dial tracks the race leader: the minute hand makes one turn
     // per lap and the hour hand half a turn over the whole distance, so the
-    // hands separate as the race runs and land together on the bell.
-    let lead = 0;
-    for (const r of sim.racers) {
-      lead = Math.max(lead, r.laps + r.sectorsDone / 4);
+    // hands separate as the race runs and land together on the bell. Only a
+    // course with a tower has a dial to drive.
+    if (this.course.clock) {
+      let lead = 0;
+      for (const r of sim.racers) {
+        lead = Math.max(lead, r.laps + r.sectorsDone / 4);
+      }
+      // Viewed from the south the dial runs clockwise, which is negative z.
+      this.course.clock.minute.rotation.z = -((lead % 1) * Math.PI * 2);
+      this.course.clock.hour.rotation.z = -(((lead / sim.lapsTarget) * 0.5) * Math.PI * 2);
     }
-    // Viewed from the south the dial runs clockwise, which is negative z.
-    this.course.clock.minute.rotation.z = -((lead % 1) * Math.PI * 2);
-    this.course.clock.hour.rotation.z = -(((lead / sim.lapsTarget) * 0.5) * Math.PI * 2);
     // Fixed pickups follow the sim's respawn state. Sim spots are built in
     // track order (candy first, then presents), so indices align.
     const fixedCount = this.track.candySpots.length + this.track.presentSpots.length;

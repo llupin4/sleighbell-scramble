@@ -1,11 +1,16 @@
-// Clocktower Common — the one place track geometry is defined.
-// Rendering, bot routes, gates and progress are all derived from this module.
+// Track geometry: the one place a course is defined.
+//
+// A course is a TrackDef — control points, where the boost strip and the
+// pickups sit, where the sector gates fall and which landmarks stand beside
+// it. The Track class turns one def into a dense sampled centreline; the
+// road mesh, the bot routes, the gates, the pickup spots and the course map
+// all read that sample set, so the course you drive is the course that
+// scores. Adding a course means adding a def, never a second code path.
 //
 // Logical view is 640x360 with a HUD strip reserved above the circuit.
-// Screen coordinates: +x right, +y down. The racing direction runs
-// clockwise on screen: bottom straight westbound, up the left sweeper,
-// top straight eastbound past the workshop, then a right-hand sweeper
-// down around the millpond and back to the clocktower straight.
+// Screen coordinates: +x right, +y down. Racing runs clockwise on screen:
+// bottom straight westbound, up the left sweeper, top straight eastbound,
+// then down the right-hand side back to the start.
 
 export const VIEW_W = 640;
 export const VIEW_H = 360;
@@ -15,36 +20,54 @@ export const HUD_H = 48;
 export const HALF_W = 24;
 /** Depth of the snow bank that guides a wayward sled back. */
 export const BANK = 34;
+/** Hard wall just beyond the bank: the course must keep this clear of edges. */
+export const WALL = HALF_W + BANK + 16;
 
 export interface Pt {
   x: number;
   y: number;
 }
 
-/**
- * Control points of the closed centreline spline, in racing order.
- * Index 0 sits on the lower straight just past the start/finish line,
- * which faces left (west) under the brass bell.
- */
-const CONTROL: Pt[] = [
-  { x: 470, y: 281 }, // 0  start/finish, lower straight
-  { x: 330, y: 285 },
-  { x: 190, y: 281 },
-  { x: 118, y: 244 }, // left sweeper climbing between the firs
-  { x: 96, y: 180 },
-  { x: 118, y: 150 },
-  { x: 200, y: 128 },
-  { x: 330, y: 124 }, // top straight past the toy workshop
-  { x: 455, y: 128 },
-  { x: 540, y: 156 }, // pond sweeper begins
-  { x: 562, y: 212 },
-  { x: 536, y: 256 }, // pond sweeper exit, chevrons on the inside
-];
+/** A landmark standing beside the course. The course builder draws the kinds
+ *  it knows; a course may carry none, one or several. */
+export type Scenery =
+  | { kind: 'pond'; x: number; y: number; rx: number; ry: number }
+  | { kind: 'tower'; x: number; y: number; faceX: number; faceY: number }
+  | { kind: 'workshop'; x: number; y: number };
 
-// The course must stay clear of the HUD strip (y < HUD_H) and the view edges
-// even at the hard wall (HALF_W + BANK + bankExtra = 74px from the centreline).
-// Control points above keep 74px inside every edge: top y>=122, bottom y<=286,
-// left x>=74, right x<=566.
+/** A pickup spot, given as a fraction of the lap and a lateral offset. */
+export interface SpotDef {
+  /** Fraction of the lap, 0..1. */
+  at: number;
+  /** Signed lateral offset in logical px (positive = right of travel). */
+  lat: number;
+}
+
+export interface TrackDef {
+  /** Stable id: recorded on scores and used by the course screen. */
+  id: string;
+  name: string;
+  /** One line for the course card. */
+  blurb: string;
+  /**
+   * Control points of the closed centreline spline, in racing order. Index 0
+   * sits on the start/finish line. Keep them WALL (74px) inside every edge,
+   * the bank and the wall would hang over the view border.
+   */
+  control: Pt[];
+  /** Chevron boost strip, as lap fractions and a lateral offset. */
+  boost: { s0: number; s1: number; lat: number };
+  /** Candy discs, usually on the longer line of a committed corner. */
+  candy: SpotDef[];
+  /** Mystery presents. */
+  presents: SpotDef[];
+  /** Sector gate lap fractions. Index 0 is always the finish at s=0. */
+  gates?: number[];
+  /** Landmarks beside the course, for the 3D scenery. */
+  scenery?: Scenery[];
+  /** Race length choices; the race stays near two minutes per course. */
+  laps: { options: number[]; def: number };
+}
 
 export interface TrackSample {
   x: number;
@@ -52,7 +75,7 @@ export interface TrackSample {
   /** Unit tangent, direction of travel. */
   tx: number;
   ty: number;
-  /** Unit normal pointing to the RIGHT of travel (toward the pond side). */
+  /** Unit normal pointing to the RIGHT of travel. */
   nx: number;
   ny: number;
   /** Arc length from the start/finish line. */
@@ -97,32 +120,87 @@ function catmullRom(p0: Pt, p1: Pt, p2: Pt, p3: Pt, t: number): Pt {
   };
 }
 
+/** Four sector gates, spread around the loop when a def does not say. */
+const DEFAULT_GATES = [0, 0.28, 0.55, 0.78];
+
+/**
+ * Clocktower Common: the original millpond circuit. A wide rounded rectangle,
+ * flat all the way round, with the pond inside the right-hand sweeper.
+ */
+export const CLOCKTOWER_COMMON: TrackDef = {
+  id: 'clocktower-common',
+  name: 'Clocktower Common',
+  blurb: 'The millpond loop: a flat sweep past the workshop and the tower.',
+  control: [
+    { x: 470, y: 281 }, // 0  start/finish, lower straight
+    { x: 330, y: 285 },
+    { x: 190, y: 281 },
+    { x: 118, y: 244 }, // left sweeper climbing between the firs
+    { x: 96, y: 180 },
+    { x: 118, y: 150 },
+    { x: 200, y: 128 },
+    { x: 330, y: 124 }, // top straight past the toy workshop
+    { x: 455, y: 128 },
+    { x: 540, y: 156 }, // pond sweeper begins
+    { x: 562, y: 212 },
+    { x: 536, y: 256 }, // pond sweeper exit, chevrons on the inside
+  ],
+  // The sweeper spans roughly s in [0.66L, 0.92L]: boost strip on the inside
+  // (+lat) exit, candy on the outside (-lat) long line.
+  boost: { s0: 0.855, s1: 0.9, lat: HALF_W * 0.5 },
+  candy: [
+    { at: 0.72, lat: -HALF_W * 0.55 },
+    { at: 0.79, lat: -HALF_W * 0.55 },
+    { at: 0.86, lat: -HALF_W * 0.55 },
+  ],
+  // Mystery present on the top straight, just past the workshop.
+  presents: [{ at: 0.56, lat: 0 }],
+  gates: DEFAULT_GATES,
+  scenery: [
+    { kind: 'pond', x: 445, y: 204, rx: 55, ry: 46 },
+    { kind: 'tower', x: 599, y: 118, faceX: 455, faceY: 150 },
+    { kind: 'workshop', x: 300, y: 62 },
+  ],
+  laps: { options: [3, 6, 9], def: 6 },
+};
+
+/** The catalogue. Order is the order the course screen offers them. */
+export const TRACKS: TrackDef[] = [CLOCKTOWER_COMMON];
+
+export function trackById(id: string): TrackDef | undefined {
+  return TRACKS.find((t) => t.id === id);
+}
+
 export class Track {
+  /** The definition this course was built from. */
+  readonly def: TrackDef;
   /** Dense samples of the closed centreline. */
   readonly samples: TrackSample[] = [];
   /** Total centreline length. */
   readonly length: number;
   /** Sector gates in racing order; the finish line is gate index 0. */
   readonly gates: Gate[] = [];
-  /** Chevron boost strip on the inside exit of the pond sweeper. */
+  /** Chevron boost strip on the inside of its corner. */
   readonly boostStrip: { s0: number; s1: number; lat: number };
-  /** Three candy discs on the longer outside line of the pond sweeper. */
+  /** Candy discs on the committed corner's longer line. */
   readonly candySpots: FeatureSpot[] = [];
-  /** Mystery presents on the top straight by the workshop. */
+  /** Mystery presents on their straights. */
   readonly presentSpots: FeatureSpot[] = [];
-  /** The millpond itself, for rendering. */
-  readonly pond: { cx: number; cy: number; rx: number; ry: number };
+  /** Landmarks beside the course. */
+  readonly scenery: Scenery[];
 
-  constructor() {
+  constructor(def: TrackDef = CLOCKTOWER_COMMON) {
+    this.def = def;
+    this.scenery = def.scenery ?? [];
     // Sample the closed Catmull-Rom spline densely (~2px steps).
-    const n = CONTROL.length;
+    const n = def.control.length;
     const raw: Pt[] = [];
     const STEPS = 48;
     for (let i = 0; i < n; i++) {
-      const p0 = CONTROL[(i - 1 + n) % n];
-      const p1 = CONTROL[i];
-      const p2 = CONTROL[(i + 1) % n];
-      const p3 = CONTROL[(i + 2) % n];
+      const p0 = def.control[(i - 1 + n) % n];
+      const p1 = def.control[i];
+      const p2 = def.control[(i + 1) % n];
+      const p3 = def.control[(i + 2) % n];
       for (let j = 0; j < STEPS; j++) raw.push(catmullRom(p0, p1, p2, p3, j / STEPS));
     }
     // Cumulative arc length.
@@ -138,14 +216,12 @@ export class Track {
     }
     this.length = s;
 
-    // Sector gates: finish (s=0) plus three sector lines spread around the
-    // loop. The s=0.75L gate sits in the pond sweeper so the inside strip
-    // and the outside candy line both cross the same sector gate.
-    const gateFracs = [0, 0.28, 0.55, 0.78];
-    for (const f of gateFracs) {
-      const sm = this.sampleAt(f * this.length);
+    const L = this.length;
+    // Sector gates: the finish plus three lines spread around the loop.
+    for (const f of def.gates ?? DEFAULT_GATES) {
+      const sm = this.sampleAt(f * L);
       this.gates.push({
-        s: f * this.length,
+        s: f * L,
         a: { x: sm.x - sm.nx * (HALF_W + 10), y: sm.y - sm.ny * (HALF_W + 10) },
         b: { x: sm.x + sm.nx * (HALF_W + 10), y: sm.y + sm.ny * (HALF_W + 10) },
         tx: sm.tx,
@@ -153,22 +229,36 @@ export class Track {
       });
     }
 
-    // Pond sweeper spans roughly s in [0.66L, 0.92L]. Boost strip on the
-    // inside (+lat) exit; candy on the outside (-lat) long line.
-    const L = this.length;
-    this.boostStrip = { s0: 0.855 * L, s1: 0.9 * L, lat: HALF_W * 0.5 };
-    for (const f of [0.72, 0.79, 0.86]) {
-      const sm = this.sampleAt(f * L);
-      const lat = -HALF_W * 0.55;
-      this.candySpots.push({ x: sm.x + sm.nx * lat, y: sm.y + sm.ny * lat, s: f * L, lat });
+    this.boostStrip = {
+      s0: def.boost.s0 * L,
+      s1: def.boost.s1 * L,
+      lat: def.boost.lat,
+    };
+    for (const c of def.candy) {
+      const sm = this.sampleAt(c.at * L);
+      this.candySpots.push({
+        x: sm.x + sm.nx * c.lat,
+        y: sm.y + sm.ny * c.lat,
+        s: c.at * L,
+        lat: c.lat,
+      });
     }
-    // Mystery present on the top straight, just past the workshop.
-    {
-      const sm = this.sampleAt(0.56 * L);
-      this.presentSpots.push({ x: sm.x, y: sm.y, s: 0.56 * L, lat: 0 });
+    for (const p of def.presents) {
+      const sm = this.sampleAt(p.at * L);
+      this.presentSpots.push({
+        x: sm.x + sm.nx * p.lat,
+        y: sm.y + sm.ny * p.lat,
+        s: p.at * L,
+        lat: p.lat,
+      });
     }
+  }
 
-    this.pond = { cx: 445, cy: 204, rx: 55, ry: 46 };
+  /** The first landmark of a kind, when the course has one. */
+  sceneryOf<K extends Scenery['kind']>(
+    kind: K,
+  ): Extract<Scenery, { kind: K }> | undefined {
+    return this.scenery.find((sc): sc is Extract<Scenery, { kind: K }> => sc.kind === kind);
   }
 
   sampleAt(s: number): TrackSample {
@@ -290,7 +380,6 @@ export class Track {
     }
     return { s: bestS, lat: bestLat, index: base.index };
   }
-
 
   /** Signed shortest arc distance from a to b along the loop, in (-L/2, L/2]. */
   delta(a: number, b: number): number {

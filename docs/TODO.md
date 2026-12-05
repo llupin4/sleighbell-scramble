@@ -26,3 +26,15 @@
 
 - [x] **Wire all four into the race** — Add them to the present pool alongside Snow Puff and Bell Shield. Give each a distinct HUD icon and short audio cue. Bots should fire the Sling with a rival ahead, drop cookies with someone behind, use Holly Runners for a snowy line, and ring the bell alongside another sled.
 - [x] **Verify shield interactions and couch play** — Bell Shield should absorb one snowball, cookie, or bell pulse and then clear. Test each item through normal controls in split-screen so both players can tell who used it, who got hit, and when they regain full grip.
+
+# More tracks
+
+Three more courses besides Clocktower Common, chosen on a course screen before the conditions pick. Every course is one set of control points plus an elevation profile; the road mesh, the bot routes, the gates, the pickups and the course map all derive from it, so no course can be drawn differently from the one that scores.
+
+- [ ] **Track catalogue** — Turn `Track` into a definition-driven class: control points, feature placement (boost strip, candy line, presents), gates, scenery and an elevation profile all come from one `TrackDef`. Export the catalogue as `TRACKS` with `trackById()`. Clocktower Common keeps its exact geometry, so its tests and tuning are unchanged.
+- [ ] **Elevation** — An elevation profile per course: a height at fractions of the lap, smooth around the loop. The 3D ground becomes a terrain that follows it, the road ribbon and every prop sit on the surface, and the chase camera rides the crest. A climb costs a little top speed and a descent gives a little back, so the hills are a driving decision and not scenery.
+- [ ] **Course selector** — A course screen between the mode pick and the conditions: one card per course with its silhouette drawn from the same samples the race uses, its name, its lap length and its landmark. Race length options follow the chosen course so a race stays near two minutes. The chosen course is recorded on the score and shown in Highscores.
+- [ ] **Ridgeline Relay** — The long one. A serpentine of two hairpins and a climbing straight: the sled gains height on every hairpin and gives it back on the straights, so the elevation profile has three crests. Longer lap than Clocktower Common, with fewer laps by default.
+- [ ] **Twin Lanterns** — Two round lobes joined by a pinched waist, with a chicane through the middle. Silhouette reads as a peanut from any angle. Moderate length, gentle rollers over the waist.
+- [ ] **Starlight Point** — A three-point course: three long straights meeting at three tight points, each point a launch onto the next straight. Silhouette reads as a rounded triangle. Longest lap of the four, with a climb out of every point.
+- [ ] **Verify the new courses** — A headless six-bot race on every course in the catalogue: all six finish, every lap time lands in the tuning band, nobody is recovered off course, and every gate is crossed in order. Plus a browser run of each course from the course screen.

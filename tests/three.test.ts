@@ -56,15 +56,16 @@ describe('three course generation', () => {
     assertNoNaN(buildLights());
   });
 
-  it('places the pond ice at the track-defined pond centre', () => {
+  it('places the pond ice at the course-defined pond centre', () => {
+    const pond = track.sceneryOf('pond')!;
     let found = 0;
     course.group.traverse((o) => {
       const m = o as THREE.Mesh;
       const mat = m.material as THREE.MeshLambertMaterial;
       if (m.isMesh && mat?.color && mat.color.getHex() === 0x2f7d8c) {
         found++;
-        expect(m.position.x).toBeCloseTo(wx(track.pond.cx), 5);
-        expect(m.position.z).toBeCloseTo(wz(track.pond.cy), 5);
+        expect(m.position.x).toBeCloseTo(wx(pond.x), 5);
+        expect(m.position.z).toBeCloseTo(wz(pond.y), 5);
       }
     });
     expect(found).toBe(1);

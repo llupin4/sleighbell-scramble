@@ -32,19 +32,21 @@ function edgeContour(ctx: CanvasRenderingContext2D, track: Track, off: number, s
 
 /** The original top-down scenery, drawn in track coordinates. */
 function drawScenery(ctx: CanvasRenderingContext2D, track: Track): void {
-  // Pond beside the course.
-  const p = track.pond;
-  ctx.fillStyle = '#f4f7ff';
-  ctx.beginPath();
-  ctx.ellipse(p.cx, p.cy, p.rx + 5, p.ry + 5, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = PALETTE.ice;
-  ctx.beginPath();
-  ctx.ellipse(p.cx, p.cy, p.rx, p.ry, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = PALETTE.iceEdge;
-  ctx.lineWidth = 2;
-  ctx.stroke();
+  // Pond beside the course, when this course has one.
+  const p = track.sceneryOf('pond');
+  if (p) {
+    ctx.fillStyle = '#f4f7ff';
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y, p.rx + 5, p.ry + 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = PALETTE.ice;
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y, p.rx, p.ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = PALETTE.iceEdge;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
 
   // Snow bank shoulder, then the groomed ribbon. Both are rings: the two
   // edge contours filled with evenodd keep the middle of the loop clear so

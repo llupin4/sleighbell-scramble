@@ -1,10 +1,36 @@
 // Track geometry invariants and the character deal.
 
 import { describe, expect, it } from 'vitest';
-import { Track, HALF_W, BANK, HUD_H, VIEW_W, VIEW_H } from '../src/game/track';
+import {
+  Track, HALF_W, BANK, HUD_H, VIEW_W, VIEW_H, TRACKS, CLOCKTOWER_COMMON, trackById,
+} from '../src/game/track';
 import { SLED } from '../src/game/constants';
 import { dealCards, shuffle, ROSTER } from '../src/game/roster';
 import { mulberry32 } from './helpers';
+
+describe('track catalogue', () => {
+  it('lists every course with a unique id and a race length pick', () => {
+    expect(TRACKS.length).toBeGreaterThanOrEqual(1);
+    expect(new Set(TRACKS.map((t) => t.id)).size).toBe(TRACKS.length);
+    for (const def of TRACKS) {
+      expect(trackById(def.id)).toBe(def);
+      expect(def.name.length).toBeGreaterThan(0);
+      expect(def.blurb.length).toBeGreaterThan(0);
+      expect(def.control.length).toBeGreaterThanOrEqual(6);
+      expect(def.laps.options).toContain(def.laps.def);
+      // Four sector gates: the finish plus three, spread around the loop.
+      const gates = def.gates ?? [0, 0.28, 0.55, 0.78];
+      expect(gates[0]).toBe(0);
+      expect(gates.length).toBe(4);
+      for (let i = 1; i < gates.length; i++) expect(gates[i]).toBeGreaterThan(gates[i - 1]);
+    }
+  });
+
+  it('defaults to Clocktower Common', () => {
+    expect(new Track().def).toBe(CLOCKTOWER_COMMON);
+    expect(new Track().length).toBe(new Track(CLOCKTOWER_COMMON).length);
+  });
+});
 
 describe('Clocktower Common geometry', () => {
   const track = new Track();
