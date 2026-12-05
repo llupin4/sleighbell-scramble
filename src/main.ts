@@ -4,7 +4,7 @@
 import './style.css';
 import { Sim, NO_INPUT, type RacerConfig, type StepInput } from './game/sim';
 import { Track } from './game/track';
-import { SIM } from './game/constants';
+import { SIM, SLED, BOOST } from './game/constants';
 import { InputManager } from './input';
 import { AudioBus } from './audio';
 import { Renderer } from './render/renderer';
@@ -13,7 +13,7 @@ import { dealCards, shuffle, ROSTER, type Character } from './game/roster';
 import { newRaceId, saveScore, browserStore } from './game/scores';
 
 const track = new Track();
-const canvas = document.getElementById('screen') as HTMLCanvasElement;
+const screenEl = document.getElementById('screen') as HTMLElement;
 const uiRoot = document.getElementById('ui') as HTMLElement;
 const toastEl = document.getElementById('toast') as HTMLElement;
 
@@ -36,6 +36,8 @@ class Game {
   private sinceBell: number | null = null;
   private resultsShown = false;
 
+  /** Exposed for capture scripts that drive the sim from the page. */
+  readonly track: typeof track = track;
   private input = new InputManager();
   private audio = new AudioBus();
   private renderer: Renderer;
@@ -44,7 +46,19 @@ class Game {
   private acc = 0;
 
   constructor() {
-    this.renderer = new Renderer(canvas, track);
+    try {
+      this.renderer = new Renderer(screenEl, track);
+    } catch (err) {
+      // No WebGL (old GPU blocklist, disabled acceleration): say so plainly
+      // instead of leaving a dead black rectangle where the race should be.
+      console.error('WebGL unavailable:', err);
+      screenEl.innerHTML =
+        '<div style="position:absolute;inset:0;display:flex;align-items:center;' +
+        'justify-content:center;color:#cfd6ff;font:14px monospace;text-align:center;' +
+        'padding:24px">Sleighbell Scramble needs WebGL for the Moonlit Pond.<br/>' +
+        'Enable hardware acceleration or try another browser.</div>';
+      this.renderer = null as unknown as Renderer;
+    }
     this.ui = new Ui(uiRoot, toastEl, {
       onNewGame: () => this.open('mode'),
       onMode: (m) => {
@@ -69,7 +83,7 @@ class Game {
     this.input.onAnyKey = () => this.audio.unlock();
     // Clicking menu buttons is also a user gesture for audio.
     window.addEventListener('pointerdown', () => this.audio.unlock());
-    window.addEventListener('resize', () => this.renderer.resize());
+    window.addEventListener('resize', () => this.renderer?.resize());
     this.ui.show('title');
     requestAnimationFrame(this.loop);
     // Test hook: lets headless playtest scripts drive and inspect the race.
@@ -96,6 +110,8 @@ class Game {
 
   private toMenu(): void {
     this.sim = null;
+    this.audio.stopMusic();
+    this.audio.stopRunner();
     this.paused = false;
     this.sinceBell = null;
     this.backStack = [];
@@ -155,6 +171,14 @@ class Game {
     if (!this.sim || this.sim.phase === 'finished') return;
     if (this.paused === p) return;
     this.paused = p;
+    // Music and runner hiss pause with the race.
+    if (p) {
+      this.audio.stopMusic();
+      this.audio.stopRunner();
+    } else {
+      this.audio.startMusic();
+      this.audio.startRunner();
+    }
     this.ui.show(p ? 'paused' : 'none');
   }
 
@@ -190,6 +214,7 @@ class Game {
       }
       if (steps > 0) this.input.consumePresses();
       this.handleEvents(sim);
+      this.updateRunnerSound(sim);
 
       if (this.sinceBell !== null) {
         this.sinceBell += dt;
@@ -208,7 +233,7 @@ class Game {
       // Residual of the fixed-step accumulator: how far into the next step
       // we are. Feeds render interpolation so motion is smooth between ticks.
       const alpha = this.paused || sim.phase === 'countdown' ? 1 : Math.min(1, this.acc / SIM.dt);
-      this.renderer.draw(sim, { now, sinceBell: this.sinceBell, alpha });
+      this.renderer?.draw(sim, { now, sinceBell: this.sinceBell, alpha });
     }
   };
 
@@ -239,20 +264,38 @@ class Game {
     });
   }
 
+  /** Runner hiss follows the fastest human sled; silent on menus. */
+  private updateRunnerSound(sim: Sim): void {
+    if (!this.sim || this.paused || this.sim !== sim) return;
+    let top = 0;
+    for (const r of sim.racers) {
+      if (!r.isHuman) continue;
+      top = Math.max(top, Math.hypot(r.vx, r.vy));
+    }
+    this.audio.setRunner(top / (SLED.topSpeed * BOOST.mult));
+  }
+
   private handleEvents(sim: Sim): void {
     for (const ev of sim.events) {
       switch (ev.type) {
         case 'countdown': this.audio.countdown(ev.n); break;
-        case 'gun': this.audio.gun(); break;
+        case 'gun':
+          this.audio.gun();
+          this.audio.startMusic();
+          this.audio.startRunner();
+          break;
         case 'candy': this.audio.candy(); break;
         case 'present': this.audio.present(); break;
         case 'boost': this.audio.boost(); break;
         case 'puffDrop': this.audio.puffDrop(); break;
         case 'shieldUp': this.audio.shieldUp(); break;
         case 'puffHit': this.audio.puffHit(ev.blocked); break;
+        case 'bump': this.audio.bump(ev.force); break;
         case 'lap': this.audio.lap(); break;
         case 'bell':
           this.audio.bell();
+          this.audio.stopMusic();
+          this.audio.stopRunner();
           this.sinceBell = 0;
           this.saveScores(sim);
           break;

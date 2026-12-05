@@ -1,68 +1,17 @@
-// Chase-camera tests: projection geometry, camera smoothing across the lap
-// wrap and recovery, a recorded draw of the pond corner, and headless drives
-// of both pond lines (wide candy pass, tight boost-strip pass).
+// Chase-camera tests: projection geometry and camera smoothing across the
+// lap wrap and recovery, plus headless drives of both pond lines (wide candy
+// pass, tight boost-strip pass). The recorded-draw tests moved to
+// three.test.ts, which asserts on the 3D world graph and HUD instead of
+// Canvas 2D calls.
 
 import { describe, it, expect } from 'vitest';
 import { Track, HALF_W } from '../src/game/track';
-import { NO_INPUT, type StepInput, type Racer } from '../src/game/sim';
+import { NO_INPUT, type StepInput } from '../src/game/sim';
 import { SIM } from '../src/game/constants';
 import { ChaseCam, shortestAngleDiff } from '../src/render/chase';
-import { ChaseView } from '../src/render/chaseview';
 import { makeSim } from './helpers';
 
 const track = new Track();
-
-// ---- stub canvas -----------------------------------------------------------
-
-/**
- * A recording CanvasRenderingContext2D stub: every call is logged and every
- * numeric argument must be finite, which catches projection NaNs that a real
- * canvas would silently swallow.
- */
-function makeStubCtx() {
-  const calls: Array<{ op: string; args: number[]; style?: string }> = [];
-  let bad = 0;
-  const check = (op: string, args: number[]) => {
-    for (const a of args) if (!Number.isFinite(a)) bad++;
-    calls.push({ op, args });
-  };
-  const ctx = {
-    calls,
-    get badArgs() { return bad; },
-    fillStyle: '', strokeStyle: '', lineWidth: 1, font: '', textAlign: '', lineCap: '',
-    save() { calls.push({ op: 'save', args: [] }); },
-    restore() { calls.push({ op: 'restore', args: [] }); },
-    translate(x: number, y: number) { check('translate', [x, y]); },
-    rotate(a: number) { check('rotate', [a]); },
-    scale(x: number, y: number) { check('scale', [x, y]); },
-    beginPath() { calls.push({ op: 'beginPath', args: [] }); },
-    closePath() { calls.push({ op: 'closePath', args: [] }); },
-    moveTo(x: number, y: number) { check('moveTo', [x, y]); },
-    lineTo(x: number, y: number) { check('lineTo', [x, y]); },
-    quadraticCurveTo(a: number, b: number, c: number, d: number) { check('quadraticCurveTo', [a, b, c, d]); },
-    arc(x: number, y: number, r: number) { check('arc', [x, y, r]); },
-    ellipse(x: number, y: number, rx: number, ry: number) { check('ellipse', [x, y, rx, ry]); },
-    fill() { calls.push({ op: 'fill', args: [], style: String(this.fillStyle) }); },
-    stroke() { calls.push({ op: 'stroke', args: [], style: String(this.strokeStyle) }); },
-    fillRect(x: number, y: number, w: number, h: number) { check('fillRect', [x, y, w, h]); },
-    strokeRect(x: number, y: number, w: number, h: number) { check('strokeRect', [x, y, w, h]); },
-    fillText(t: string, x: number, y: number) { check('fillText', [x, y]); calls.push({ op: 'fillText', args: [], style: t }); },
-    setLineDash(_d: number[]) { calls.push({ op: 'setLineDash', args: [] }); },
-  };
-  return ctx as unknown as CanvasRenderingContext2D & {
-    calls: typeof calls;
-    badArgs: number;
-  };
-}
-
-function placeRacer(r: Racer, s: number, lat = 0): void {
-  const sm = track.sampleAt(s);
-  r.x = sm.x + sm.nx * lat;
-  r.y = sm.y + sm.ny * lat;
-  r.heading = Math.atan2(sm.ty, sm.tx);
-  r.vx = sm.tx * 40;
-  r.vy = sm.ty * 40;
-}
 
 // ---- projection --------------------------------------------------------------
 
@@ -168,47 +117,6 @@ describe('chase camera state', () => {
     cam.update(track, r, SIM.dt);
     expect(Math.abs(cam.state.lat)).toBeGreaterThan(0);
     expect(Math.abs(cam.state.lat)).toBeLessThan(20); // moved toward, not to
-  });
-});
-
-// ---- recorded draws --------------------------------------------------------------
-
-describe('chase view drawing', () => {
-  it('draws the pond corner without NaN: road, pond, strip and HUD all appear', () => {
-    const sim = makeSim(6);
-    placeRacer(sim.racers[0], 0.66 * track.length); // pond sweeper approach
-    const ctx = makeStubCtx();
-    const view = new ChaseView(track, 640, 360);
-    view.draw(ctx, sim, sim.racers[0], 1.0, SIM.dt);
-
-    expect(ctx.badArgs).toBe(0);
-    const fills = ctx.calls.filter((c) => c.op === 'fill');
-    expect(fills.length).toBeGreaterThan(20); // road rings + sprites + HUD
-    const styles = ctx.calls.map((c) => c.style ?? '');
-    // The pond is one flat teal shape.
-    expect(styles).toContain('#2f7d8c');
-    // The boost strip is ahead within draw distance: flashing cyan.
-    expect(styles.some((s) => s.startsWith('rgba(64, 224, 240'))).toBe(true);
-    // HUD shows the player's own line.
-    expect(styles).toContain('P1');
-  });
-
-  it('draws both split-screen viewports for a two-human lineup', () => {
-    const sim = makeSim(6);
-    sim.racers[0].slot = 0;
-    sim.racers[1].isHuman = true;
-    sim.racers[1].slot = 1;
-    placeRacer(sim.racers[0], 200);
-    placeRacer(sim.racers[1], 260);
-    const ctx = makeStubCtx();
-    // Each viewport draws its own HUD with its own player colour.
-    for (const [i, focus] of [sim.racers[0], sim.racers[1]].entries()) {
-      const view = new ChaseView(track, 319, 360);
-      view.draw(ctx, sim, focus, 1.0, SIM.dt);
-      const texts = ctx.calls.filter((c) => c.op === 'fillText').map((c) => c.style);
-      expect(texts).toContain(`P${i + 1}`);
-    }
-    expect(ctx.badArgs).toBe(0);
   });
 });
 

@@ -9,7 +9,7 @@ export interface Character {
   /** Accent/trim color. */
   accent: string;
   /** Silhouette hint used by the renderer and card art. */
-  kind: 'santa' | 'elf' | 'reindeer' | 'mrsclaus' | 'snowperson' | 'gingerbread';
+  kind: 'santa' | 'elf' | 'reindeer' | 'mrsclaus' | 'snowperson' | 'gingerbread' | 'axolotl';
 }
 
 export const ROSTER: Character[] = [
@@ -19,6 +19,7 @@ export const ROSTER: Character[] = [
   { id: 'mrsclaus', name: 'Mrs. Claus', color: '#c25a8a', accent: '#f5e6ee', kind: 'mrsclaus' },
   { id: 'snowperson', name: 'Snowperson', color: '#eef3fb', accent: '#4a7fd6', kind: 'snowperson' },
   { id: 'baker', name: 'Gingerbread Baker', color: '#b5722d', accent: '#fff4e0', kind: 'gingerbread' },
+  { id: 'axl', name: 'Axl the Axolotl', color: '#f29fb7', accent: '#e0517a', kind: 'axolotl' },
 ];
 
 export function characterById(id: string): Character {

@@ -1,13 +1,26 @@
-// Display layer: owns the nearest-neighbour logical buffer and routes each
-// frame to the chase views. Solo gets one full-width view; Two Players gets
-// two simultaneous views of the SAME simulation, side by side, each with its
-// own camera, HUD line, candy count and item slot.
+// Display layer for the Moonlit Pond Bend milestone: one Three.js scene, one
+// WebGLRenderer and one simulation, rendered through one perspective camera
+// per human. Solo gets a full-canvas view; Two Players gets two simultaneous
+// scissored viewports of the SAME scene — sprites are billboarded per camera
+// right before each render, so neither player's viewpoint can change how a
+// rival faces the other. The HUD stays a 2D overlay canvas in the same
+// letterboxed rectangle.
 
 import { VIEW_W, VIEW_H } from '../game/track';
-import type { Sim } from '../game/sim';
-import { ChaseView } from './chaseview';
+import { RACE } from '../game/constants';
+import type { Track } from '../game/track';
+import type { Sim, Racer } from '../game/sim';
+import * as THREE from 'three';
+import { ChaseCam } from './chase';
+import { interpRacer } from './three/racers3d';
 import { characterById } from '../game/roster';
 import { drawSledSprite, PALETTE } from './scene';
+import { drawHudBar, drawCountdown, drawMidnight } from './hud';
+import { buildCourse, buildSky, buildLights, type CourseRefs } from './three/course';
+import { RacerSprites, PuffClouds } from './three/racers3d';
+import { makeCharacterSprites, type FrameName } from './three/spriteart';
+import { CharacterArt, DRAWN_ART_CHARACTERS } from './three/character-art';
+import { chasePose, CAM3D } from './three/camera3d';
 
 export interface DrawState {
   /** Wall-clock seconds for idle animations. */
@@ -21,122 +34,248 @@ export interface DrawState {
   alpha: number;
 }
 
+/** Viewport rectangles for n humans inside a w×h canvas (CSS pixels). */
+export function splitRects(w: number, h: number, n: number): Array<{ x: number; y: number; w: number; h: number }> {
+  if (n <= 1) return [{ x: 0, y: 0, w, h }];
+  const gap = 2;
+  const vw = (w - gap) / 2;
+  return [
+    { x: 0, y: 0, w: vw, h },
+    { x: vw + gap, y: 0, w: vw, h },
+  ];
+}
+
 const SPLIT_GAP = 2;
 
-export class Renderer {
-  private display: CanvasRenderingContext2D;
-  private logical: HTMLCanvasElement;
-  private lctx: CanvasRenderingContext2D;
-  private views: ChaseView[] = [];
-  private splitMode: boolean | null = null;
-  private scale = 1;
-  private offsetX = 0;
-  private offsetY = 0;
+interface View {
+  cam: THREE.PerspectiveCamera;
+  chase: ChaseCam;
+  rect: { x: number; y: number; w: number; h: number };
+}
 
-  constructor(private canvas: HTMLCanvasElement, private track: import('../game/track').Track) {
-    const dctx = canvas.getContext('2d');
-    if (!dctx) throw new Error('no 2d context');
-    this.display = dctx;
-    this.logical = document.createElement('canvas');
-    this.logical.width = VIEW_W;
-    this.logical.height = VIEW_H;
-    const lctx = this.logical.getContext('2d');
-    if (!lctx) throw new Error('no 2d context');
-    this.lctx = lctx;
+export class Renderer {
+  private host: HTMLElement;
+  private glCanvas: HTMLCanvasElement;
+  private hudCanvas: HTMLCanvasElement;
+  private hudCtx: CanvasRenderingContext2D;
+  private renderer: THREE.WebGLRenderer;
+  private scene = new THREE.Scene();
+  private course: CourseRefs;
+  private sprites: RacerSprites;
+  private puffs: PuffClouds;
+  private views: View[] = [];
+  private viewCount = -1;
+  private lastSim: Sim | null = null;
+  private textureCache = new Map<string, Record<FrameName, THREE.Texture>>();
+  private charArt = new Map<string, CharacterArt>();
+  private artSwapPending = false;
+  private cssW = VIEW_W;
+  private cssH = VIEW_H;
+
+  constructor(host: HTMLElement, private track: Track) {
+    this.host = host;
+    this.glCanvas = document.createElement('canvas');
+    this.hudCanvas = document.createElement('canvas');
+    this.glCanvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;';
+    this.hudCanvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;';
+    host.appendChild(this.glCanvas);
+    host.appendChild(this.hudCanvas);
+    const ctx = this.hudCanvas.getContext('2d');
+    if (!ctx) throw new Error('no 2d context for HUD');
+    this.hudCtx = ctx;
+
+    this.renderer = new THREE.WebGLRenderer({ canvas: this.glCanvas, antialias: true });
+    this.renderer.shadowMap.enabled = true;
+    // PCFSoftShadowMap was removed in three r182+; PCF is the soft option now.
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.autoClear = false;
+
+    this.scene.background = new THREE.Color(0x0d1128);
+    this.scene.fog = new THREE.Fog(0x0d1128, 140, 460);
+    this.course = buildCourse(track);
+    this.scene.add(this.course.group, buildSky(), buildLights());
+    this.sprites = new RacerSprites(this.scene);
+    this.puffs = new PuffClouds(this.scene);
+    for (const id of DRAWN_ART_CHARACTERS) {
+      const art = new CharacterArt(id);
+      art.onReady = () => {
+        this.artSwapPending = true;
+      };
+      art.load();
+      this.charArt.set(id, art);
+    }
     this.resize();
   }
 
   resize(): void {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const w = this.canvas.clientWidth || VIEW_W;
-    const h = this.canvas.clientHeight || VIEW_H;
-    this.canvas.width = Math.floor(w * dpr);
-    this.canvas.height = Math.floor(h * dpr);
-    // Nearest-neighbour scaling of the logical buffer.
-    this.scale = Math.min(this.canvas.width / VIEW_W, this.canvas.height / VIEW_H);
-    this.offsetX = (this.canvas.width - VIEW_W * this.scale) / 2;
-    this.offsetY = (this.canvas.height - VIEW_H * this.scale) / 2;
-    this.display.imageSmoothingEnabled = false;
+    const w = this.host.clientWidth || VIEW_W;
+    const h = this.host.clientHeight || VIEW_H;
+    this.cssW = w;
+    this.cssH = h;
+    this.renderer.setPixelRatio(dpr);
+    this.renderer.setSize(w, h, false);
+    this.hudCanvas.width = Math.floor(w * dpr);
+    this.hudCanvas.height = Math.floor(h * dpr);
+    this.hudCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.layoutViews();
+  }
+
+  private textures(characterId: string): Record<FrameName, THREE.Texture> | null {
+    const cached = this.textureCache.get(characterId);
+    if (cached) return cached;
+    const char = characterById(characterId);
+    const frames = makeCharacterSprites(char);
+    const tex = {} as Record<FrameName, THREE.Texture> & { rear34?: THREE.Texture; rearCustom?: boolean };
+    for (const name of ['rear', 'front', 'sideL', 'sideR'] as FrameName[]) {
+      const t = new THREE.CanvasTexture(frames[name]);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 2;
+      tex[name] = t;
+    }
+    // Drawn SVG frames per character; procedural art stays the fallback
+    // until the files land, and for any frame that fails to load.
+    const art = this.charArt.get(characterId);
+    if (art) {
+      if (art.has('rear34')) {
+        tex.rear34 = art.texture('rear34')!;
+      }
+      if (art.has('rear')) {
+        tex.rear = art.texture('rear', false) ?? tex.rear;
+        tex.rearCustom = true;
+      }
+      if (art.has('front')) tex.front = art.texture('front') ?? tex.front;
+      if (art.has('side')) {
+        // The drawn side view faces left, so it is the left-travel frame;
+        // mirror it for the right-travel direction.
+        tex.sideL = art.texture('side') ?? tex.sideL;
+        tex.sideR = art.texture('side', true) ?? tex.sideR;
+      }
+    }
+    this.textureCache.set(characterId, tex as Record<FrameName, THREE.Texture>);
+    return tex;
+  }
+
+  /** (Re)build cameras when the human lineup size changes or the canvas resizes. */
+  private layoutViews(): void {
+    const humans = this.lastSim ? this.humans(this.lastSim) : [];
+    const n = Math.max(1, humans.length);
+    if (this.viewCount !== n) {
+      this.viewCount = n;
+      this.views = splitRects(this.cssW, this.cssH, n).map((rect) => ({
+        cam: new THREE.PerspectiveCamera(CAM3D.fov, rect.w / rect.h, CAM3D.near, CAM3D.far),
+        chase: new ChaseCam(rect.w, rect.h),
+        rect,
+      }));
+    } else {
+      const rects = splitRects(this.cssW, this.cssH, n);
+      this.views.forEach((v, i) => {
+        v.rect = rects[i];
+        v.cam.aspect = rects[i].w / rects[i].h;
+        v.cam.updateProjectionMatrix();
+        v.chase.resize(rects[i].w, rects[i].h);
+      });
+    }
+  }
+
+  private humans(sim: Sim): Racer[] {
+    return sim.racers.filter((r) => r.isHuman).sort((a, b) => a.slot - b.slot);
   }
 
   draw(sim: Sim, state: DrawState): void {
-    const ctx = this.lctx;
-    ctx.clearRect(0, 0, VIEW_W, VIEW_H);
+    // New race: rebuild sprites and re-seed the cameras instead of gliding.
+    if (sim !== this.lastSim) {
+      this.lastSim = sim;
+      this.sprites.setLineup(sim, (id) => this.textures(id));
+      this.viewCount = -1;
+    }
+    this.layoutViews();
 
-    // Views follow the human lineup: one for Solo, two for Two Players.
-    const humans = sim.racers.filter((r) => r.isHuman).sort((a, b) => a.slot - b.slot);
-    const split = humans.length > 1;
-    if (this.splitMode !== split) {
-      this.splitMode = split;
-      const vw = split ? (VIEW_W - SPLIT_GAP) / 2 : VIEW_W;
-      this.views = split
-        ? [new ChaseView(this.track, vw, VIEW_H), new ChaseView(this.track, vw, VIEW_H)]
-        : [new ChaseView(this.track, vw, VIEW_H)];
+    // Drawn SVG frames can land after the first draw (menu-to-race is
+    // usually long enough, but not guaranteed); rebuild the lineup once.
+    if (this.artSwapPending) {
+      this.artSwapPending = false;
+      this.textureCache.clear();
+      this.sprites.setLineup(sim, (id) => this.textures(id));
     }
 
-    humans.forEach((racer, i) => {
-      const view = this.views[i];
-      if (!view) return;
-      const vw = split ? (VIEW_W - SPLIT_GAP) / 2 : VIEW_W;
-      ctx.save();
-      // Each view draws in its own viewport-local coordinates.
-      ctx.translate(split ? i * ((VIEW_W + SPLIT_GAP) / 2) : 0, 0);
-      ctx.beginPath();
-      ctx.rect(0, 0, vw, VIEW_H);
-      ctx.clip();
-      view.draw(ctx, sim, racer, state.now, 1 / 60, state.alpha);
-      ctx.restore();
+    const humans = this.humans(sim);
+    // Advance each view's chase camera and place its camera.
+    this.views.forEach((view, i) => {
+      const focus = humans[i];
+      if (!focus) return;
+      const f = interpRacer(focus, state.alpha);
+      view.chase.update(this.track, f, 1 / 60);
+      const pose = chasePose(this.track, view.chase.state);
+      view.cam.position.set(pose.pos.x, pose.pos.y, pose.pos.z);
+      view.cam.lookAt(pose.target.x, pose.target.y, pose.target.z);
+      view.cam.updateMatrixWorld();
     });
 
-    // Split divider.
-    if (split) {
+    this.updateWorld(sim, state.now, state.alpha);
+
+    // Render: clear once, then one scissored pass per viewport. Billboards
+    // are re-oriented for each camera immediately before its render.
+    const gl = this.renderer;
+    gl.setScissorTest(false);
+    gl.clear(true, true, true);
+    gl.setScissorTest(true);
+    this.views.forEach((view, i) => {
+      const focus = humans[i];
+      if (!focus) return;
+      const { x, y, w, h } = view.rect;
+      // WebGL viewports are y-up from the bottom-left.
+      gl.setViewport(x, this.cssH - y - h, w, h);
+      gl.setScissor(x, this.cssH - y - h, w, h);
+      this.sprites.faceAll(view.cam, sim, state.alpha);
+      gl.render(this.scene, view.cam);
+    });
+    gl.setScissorTest(false);
+
+    this.drawHud(sim, humans, state);
+  }
+
+  private updateWorld(sim: Sim, now: number, alpha: number): void {
+    // Boost strip pulse: legible against the snow, strongest contrast stays
+    // on the riders and the race decision.
+    this.course.boostMat.opacity = 0.55 + 0.35 * Math.sin(now * 8);
+    // The tower shows the race clock: the bell is two minutes to midnight,
+    // so the hands start nearly together and converge on 12 as time runs out.
+    const elapsed = RACE.duration - sim.timeLeft;
+    const minutes = 58 + elapsed / 60;
+    // Viewed from the south the dial runs clockwise, which is negative z.
+    this.course.clock.minute.rotation.z = -((minutes / 60) * Math.PI * 2);
+    this.course.clock.hour.rotation.z = -(((11 + minutes / 60) / 12) * Math.PI * 2);
+    // Pickups follow the sim's respawn state; discs spin and bob. Sim spots
+    // are built in track order (candy first, then presents), so indices align.
+    this.course.spots.forEach(({ mesh, spot }, i) => {
+      const simSpot = sim.spots[i];
+      const available = !simSpot || simSpot.respawnAt < 0;
+      mesh.visible = available;
+      if (!available) return;
+      mesh.rotation.y = now * 1.6 + spot.x * 0.1;
+      const baseY = (mesh.userData.baseY as number) ?? mesh.position.y;
+      mesh.position.y = baseY + Math.sin(now * 3 + spot.x) * 0.25;
+    });
+    this.sprites.update(sim, alpha, now);
+    this.puffs.update(sim);
+  }
+
+  private drawHud(sim: Sim, humans: Racer[], state: DrawState): void {
+    const ctx = this.hudCtx;
+    ctx.clearRect(0, 0, this.cssW, this.cssH);
+    const rects = splitRects(this.cssW, this.cssH, Math.max(1, humans.length));
+    humans.forEach((focus, i) => {
+      const r = rects[i];
+      if (!r) return;
+      drawHudBar(ctx, sim, focus, r.x, r.y, r.w);
+    });
+    if (humans.length > 1) {
       ctx.fillStyle = '#0b0e1d';
-      ctx.fillRect((VIEW_W - SPLIT_GAP) / 2, 0, SPLIT_GAP, VIEW_H);
+      ctx.fillRect(rects[0].w, 0, SPLIT_GAP, this.cssH);
     }
-
-    if (sim.phase === 'countdown') this.drawCountdown(ctx, sim);
-    if (state.sinceBell !== null) this.drawMidnight(ctx, state.sinceBell);
-
-    // Blit.
-    const d = this.display;
-    d.fillStyle = '#0b0e1d';
-    d.fillRect(0, 0, this.canvas.width, this.canvas.height);
-    d.imageSmoothingEnabled = false;
-    d.drawImage(this.logical, this.offsetX, this.offsetY, VIEW_W * this.scale, VIEW_H * this.scale);
-  }
-
-  private drawCountdown(ctx: CanvasRenderingContext2D, sim: Sim): void {
-    const n = Math.ceil(sim.countdownLeft);
-    const frac = sim.countdownLeft - Math.floor(sim.countdownLeft);
-    ctx.fillStyle = 'rgba(10, 14, 30, 0.35)';
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    ctx.textAlign = 'center';
-    ctx.fillStyle = PALETTE.hudText;
-    ctx.font = 'bold 12px monospace';
-    ctx.fillText('GET READY', VIEW_W / 2, VIEW_H / 2 - 34);
-    ctx.save();
-    ctx.translate(VIEW_W / 2, VIEW_H / 2);
-    const pop = 1 + (1 - frac) * 0.15;
-    ctx.scale(pop, pop);
-    ctx.font = 'bold 44px monospace';
-    ctx.fillStyle = n <= 1 ? '#7fe07f' : PALETTE.hudText;
-    ctx.fillText(String(Math.max(1, n)), 0, 16);
-    ctx.restore();
-    ctx.textAlign = 'left';
-  }
-
-  private drawMidnight(ctx: CanvasRenderingContext2D, sinceBell: number): void {
-    const alpha = Math.min(1, sinceBell * 3);
-    ctx.fillStyle = `rgba(10, 14, 30, ${0.45 * alpha})`;
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#ffd23f';
-    ctx.font = 'bold 28px monospace';
-    ctx.fillText('MIDNIGHT!', VIEW_W / 2, VIEW_H / 2 - 4);
-    ctx.font = '11px monospace';
-    ctx.fillStyle = PALETTE.hudText;
-    ctx.fillText('THE BELL RINGS — STANDINGS FROZEN', VIEW_W / 2, VIEW_H / 2 + 16);
-    ctx.textAlign = 'left';
+    if (sim.phase === 'countdown') drawCountdown(ctx, this.cssW, this.cssH, sim);
+    if (state.sinceBell !== null) drawMidnight(ctx, this.cssW, this.cssH, state.sinceBell);
   }
 }
 

@@ -4,7 +4,7 @@
 
 import { Track, segmentsCross, HALF_W, BANK } from './track';
 import {
-  SIM, RACE, SLED, BOOST, CANDY, PRESENT, PUFF, SHIELD, BOT, SCORE,
+  SIM, RACE, SLED, BOOST, CANDY, PRESENT, PUFF, SHIELD, BOT, SCORE, COLLIDE,
 } from './constants';
 
 export type Phase = 'countdown' | 'racing' | 'finished';
@@ -103,6 +103,7 @@ export type SimEvent =
   | { type: 'puffDrop'; racer: number }
   | { type: 'shieldUp'; racer: number }
   | { type: 'puffHit'; racer: number; blocked: boolean }
+  | { type: 'bump'; a: number; b: number; force: number }
   | { type: 'lap'; racer: number; laps: number }
   | { type: 'recover'; racer: number }
   | { type: 'bell' };
@@ -218,6 +219,7 @@ export class Sim {
     this.timeLeft -= SIM.dt;
 
     this.racers.forEach((r, i) => this.stepRacer(r, inputs[i] ?? NO_INPUT));
+    this.resolveCollisions();
     this.stepSpots();
     this.stepPuffs();
     this.updateStandings();
@@ -322,6 +324,64 @@ export class Sim {
       if (r.stuckTime > SLED.stuckTime) this.recover(r);
     } else {
       r.stuckTime = 0;
+    }
+  }
+
+  /**
+   * Equal-mass circle collisions between sleds. Positional correction keeps
+   * them from sinking into each other; a restitution impulse along the
+   * contact normal makes the bump feel springy. Contact alone is quiet: a
+   * bump event (sound) only fires above COLLIDE.bumpSpeed of closing speed,
+   * so parked-to-parked rubbing does not spam noise. Several relaxation
+   * passes keep a packed six-sled field from pushing a resolved pair back
+   * into overlap.
+   */
+  private resolveCollisions(): void {
+    for (let pass = 0; pass < 4; pass++) this.resolveCollisionPass();
+  }
+
+  private resolveCollisionPass(): void {
+    const minDist = COLLIDE.radius * 2;
+    const racers = this.racers;
+    for (let i = 0; i < racers.length; i++) {
+      for (let j = i + 1; j < racers.length; j++) {
+        const a = racers[i];
+        const b = racers[j];
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        let dist = Math.hypot(dx, dy);
+        if (dist >= minDist) continue;
+        if (dist < 1e-6) {
+          // Perfectly stacked: pick any separation axis (grid order keeps
+          // this deterministic across runs).
+          dx = 0;
+          dy = 1;
+          dist = 1e-6;
+        }
+        const nx = dx / dist;
+        const ny = dy / dist;
+
+        // Push both out of the overlap, half each.
+        const push = (minDist - dist) / 2;
+        a.x -= nx * push;
+        a.y -= ny * push;
+        b.x += nx * push;
+        b.y += ny * push;
+
+        // Impulse only while they approach each other; a separating pair is
+        // left alone so a bump does not glue them back together.
+        const closing = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
+        if (closing <= 0) continue;
+        const jImp = ((1 + COLLIDE.bounce) * closing) / 2;
+        a.vx -= jImp * nx;
+        a.vy -= jImp * ny;
+        b.vx += jImp * nx;
+        b.vy += jImp * ny;
+
+        if (closing > COLLIDE.bumpSpeed) {
+          this.events.push({ type: 'bump', a: a.id, b: b.id, force: closing });
+        }
+      }
     }
   }
 

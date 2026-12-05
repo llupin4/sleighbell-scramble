@@ -21,6 +21,51 @@ export class AudioBus {
     this.master.connect(this.ctx.destination);
   }
 
+  /** Shared white-noise buffer for whooshes, bells and the runner loop. */
+  private noiseBuffer: AudioBuffer | null = null;
+
+  private noise(): AudioBuffer | null {
+    if (!this.ctx) return null;
+    if (!this.noiseBuffer) {
+      const len = Math.floor(this.ctx.sampleRate * 1.5);
+      this.noiseBuffer = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const data = this.noiseBuffer.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    }
+    return this.noiseBuffer;
+  }
+
+  /** Filtered-noise burst; the basis for whooshes and sleigh-bell ticks. */
+  private noiseBurst(
+    dur: number,
+    gain: number,
+    filter: BiquadFilterType,
+    freqFrom: number,
+    freqTo: number,
+    when = 0,
+    q = 1,
+  ): void {
+    if (!this.ctx || !this.master || this.muted) return;
+    const buf = this.noise();
+    if (!buf) return;
+    const t0 = this.ctx.currentTime + when;
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    const filt = this.ctx.createBiquadFilter();
+    filt.type = filter;
+    filt.Q.value = q;
+    filt.frequency.setValueAtTime(freqFrom, t0);
+    filt.frequency.exponentialRampToValueAtTime(Math.max(40, freqTo), t0 + dur);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(gain, t0 + Math.min(0.03, dur * 0.3));
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    src.connect(filt).connect(g).connect(this.master);
+    src.start(t0);
+    src.stop(t0 + dur + 0.05);
+  }
+
   private tone(freq: number, dur: number, type: OscillatorType, gain: number, when = 0, slide = 0): void {
     if (!this.ctx || !this.master || this.muted) return;
     const t0 = this.ctx.currentTime + when;
@@ -60,10 +105,18 @@ export class AudioBus {
 
   boost(): void {
     this.tone(220, 0.35, 'sawtooth', 0.2, 0, 660);
+    this.whoosh();
+  }
+
+  /** Airy snow whoosh, rising then falling: used by boosts and drops. */
+  whoosh(gain = 0.16, dur = 0.4): void {
+    this.noiseBurst(dur, gain, 'bandpass', 400, 2400, 0, 1.2);
+    this.noiseBurst(dur, gain * 0.7, 'bandpass', 2400, 500, dur * 0.45, 1.2);
   }
 
   puffDrop(): void {
     this.tone(300, 0.2, 'sine', 0.25, 0, -180);
+    this.whoosh(0.1, 0.3);
   }
 
   shieldUp(): void {
@@ -76,6 +129,133 @@ export class AudioBus {
       this.tone(520, 0.15, 'square', 0.2);
     } else {
       this.tone(400, 0.25, 'square', 0.25, 0, -220);
+    }
+  }
+
+  bump(force: number): void {
+    // Muffled thud; louder and lower for harder hits, with a snow-scrape edge.
+    const strength = Math.min(1, force / 60);
+    this.tone(110 - 30 * strength, 0.12, 'sine', 0.18 + 0.22 * strength, 0, -40);
+    this.tone(240, 0.05, 'triangle', 0.1 + 0.1 * strength);
+    this.noiseBurst(0.12, 0.06 + 0.12 * strength, 'bandpass', 900, 300, 0, 0.8);
+  }
+
+  // ---- continuous runner (sled-on-snow) sound -----------------------------
+
+  private runnerSrc: AudioBufferSourceNode | null = null;
+  private runnerGain: GainNode | null = null;
+  private runnerFilter: BiquadFilterNode | null = null;
+
+  /** Start the looping runner hiss. Safe to call repeatedly; no-ops without
+   *  an unlocked context, so callers may fire it from the gun event. */
+  startRunner(): void {
+    if (!this.ctx || !this.master || this.runnerSrc) return;
+    const buf = this.noise();
+    if (!buf) return;
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    const filt = this.ctx.createBiquadFilter();
+    filt.type = 'bandpass';
+    filt.frequency.value = 400;
+    filt.Q.value = 0.7;
+    const gain = this.ctx.createGain();
+    gain.gain.value = 0;
+    src.connect(filt).connect(gain).connect(this.master);
+    src.start();
+    this.runnerSrc = src;
+    this.runnerGain = gain;
+    this.runnerFilter = filt;
+  }
+
+  /** intensity 0..1: sled speed relative to the fastest it can go. */
+  setRunner(intensity: number): void {
+    if (!this.ctx || !this.runnerGain || !this.runnerFilter) return;
+    const t = this.ctx.currentTime;
+    const k = Math.max(0, Math.min(1, intensity));
+    const level = this.muted ? 0 : 0.015 + 0.09 * k;
+    this.runnerGain.gain.setTargetAtTime(level, t, 0.08);
+    // Faster runners hiss brighter; boost adds a raw edge.
+    this.runnerFilter.frequency.setTargetAtTime(300 + 1100 * k, t, 0.08);
+  }
+
+  stopRunner(): void {
+    if (this.runnerSrc) {
+      try {
+        this.runnerSrc.stop();
+      } catch {
+        // Already stopped.
+      }
+      this.runnerSrc.disconnect();
+      this.runnerSrc = null;
+    }
+    this.runnerGain?.disconnect();
+    this.runnerFilter?.disconnect();
+    this.runnerGain = null;
+    this.runnerFilter = null;
+  }
+
+  // ---- music ---------------------------------------------------------------
+
+  /**
+   * Tiny 8-bar jingle-bells loop (melody + bass + sleigh-bell ticks),
+   * scheduled a little ahead of the clock so timing never depends on the
+   * timer firing punctually.
+   */
+  private musicTimer: number | null = null;
+  private musicStep = 0;
+  private nextNoteAt = 0;
+
+  private static readonly STEP = 0.21; // seconds per eighth note (~143bpm)
+  /** 0 = rest. Public-domain chorus melody on an eighth-note grid. */
+  private static readonly MELODY = [
+    659, 0, 659, 0, 659, 0, 784, 0,
+    523, 0, 587, 0, 659, 0, 0, 0,
+    698, 0, 698, 0, 698, 659, 659, 0,
+    659, 0, 587, 0, 587, 0, 0, 0,
+  ];
+  /** One bass root per bar (32 steps = 4 bars of 8; repeated an octave up). */
+  private static readonly BASS = [131, 131, 131, 131, 131, 131, 98, 131];
+
+  startMusic(): void {
+    if (!this.ctx || this.musicTimer !== null) return;
+    this.musicStep = 0;
+    this.nextNoteAt = this.ctx.currentTime + 0.1;
+    this.musicTimer = window.setInterval(() => this.scheduleMusic(), 90);
+  }
+
+  stopMusic(): void {
+    if (this.musicTimer !== null) {
+      clearInterval(this.musicTimer);
+      this.musicTimer = null;
+    }
+  }
+
+  private scheduleMusic(): void {
+    if (!this.ctx) return;
+    const STEP = AudioBus.STEP;
+    // Catch up (or skip) if the tab was throttled; never burst old notes.
+    if (this.nextNoteAt < this.ctx.currentTime - 0.5) {
+      this.nextNoteAt = this.ctx.currentTime + 0.05;
+    }
+    while (this.nextNoteAt < this.ctx.currentTime + 0.35) {
+      this.playMusicStep(this.musicStep, this.nextNoteAt - this.ctx.currentTime);
+      this.nextNoteAt += STEP;
+      this.musicStep = (this.musicStep + 1) % 32;
+    }
+  }
+
+  private playMusicStep(step: number, when: number): void {
+    if (this.muted) return;
+    const note = AudioBus.MELODY[step];
+    if (note > 0) this.tone(note, 0.18, 'triangle', 0.07, when);
+    // Sleigh-bell tick every eighth, softer off-beat.
+    this.noiseBurst(0.05, step % 2 === 0 ? 0.03 : 0.018, 'highpass', 6000, 6000, when, 2);
+    // Bass on the beat: root, fifth under the back half of each bar.
+    if (step % 2 === 0) {
+      const bar = Math.floor(step / 8) % AudioBus.BASS.length;
+      const root = AudioBus.BASS[bar];
+      this.tone(step % 8 === 4 ? root * 1.5 : root, 0.19, 'triangle', 0.055, when);
     }
   }
 

@@ -25,12 +25,12 @@ body {
 }
 
 #screen {
-  /* 16:9 letterboxed, nearest-neighbour upscaled by the renderer. */
+  /* 16:9 letterboxed; the renderer stacks a WebGL canvas and a HUD canvas. */
+  position: relative;
   width: min(100vw, calc(100vh * 16 / 9));
   height: min(100vh, calc(100vw * 9 / 16));
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
   background: #0b0e1d;
+  overflow: hidden;
 }
 
 #ui {
