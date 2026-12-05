@@ -130,6 +130,63 @@ body {
   background: #e8b558;
 }
 
+/* Conditions: opt-in picker with a time-of-day column and a weather column. */
+.check-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 2px 0 10px;
+  color: #f2f4ff;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.check-row input {
+  width: 16px;
+  height: 16px;
+  accent-color: #ffd23f;
+  cursor: pointer;
+}
+
+.cond-cols {
+  display: flex;
+  gap: 22px;
+  justify-content: center;
+  margin-top: 6px;
+}
+
+.cond-col {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.cond-col h2 {
+  margin: 0 0 8px;
+  color: #aab3d9;
+  font-size: 12px;
+  letter-spacing: 2px;
+}
+
+.cond-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cond-stack .menu-btn {
+  min-width: 200px;
+  text-align: left;
+}
+
+.menu-btn.sel {
+  background: #2e3866;
+  border-color: #ffd23f;
+  color: #ffd23f;
+  font-weight: bold;
+}
+
 /* Character deal */
 .cards {
   display: flex;

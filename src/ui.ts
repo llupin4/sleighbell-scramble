@@ -7,7 +7,7 @@ import { loadScores, browserStore, sortScores, type ScoreRecord } from './game/s
 import { SCORE } from './game/constants';
 import { drawPortrait } from './render/renderer';
 import { CREATOR } from './config';
-import type { TimeOfDay, Weather } from './render/three/conditions';
+import { TIMES, WEATHERS, type TimeOfDay, type Weather } from './render/three/conditions';
 
 export type Screen =
   | 'title' | 'mode' | 'conditions' | 'deal' | 'controls'
@@ -33,6 +33,8 @@ export class Ui {
   /** Conditions picks; the night pond is the default look. */
   private selTime: TimeOfDay = 'night';
   private selWeather: Weather = 'clear';
+  /** Off by default: the pond picks light and weather unless customised. */
+  private customize = false;
 
   constructor(
     private root: HTMLElement,
@@ -140,44 +142,87 @@ export class Ui {
     txt(panel, 'p', 'hint', 'Six racers. One 120-second race. The bell rings when the two minutes are up.');
   }
 
-  /** Time of day and weather for Clocktower Common; any combination. */
+  /** Time of day and weather for Clocktower Common; optional custom pick. */
   private conditions(panel: HTMLElement): void {
     txt(panel, 'h1', null, 'CONDITIONS');
-    txt(panel, 'p', 'tagline', 'Pick the light and the weather for your race.');
 
-    const timeRow = el('div', 'btn-row');
-    panel.appendChild(timeRow);
-    const timeLabels: Array<[TimeOfDay, string]> = [
-      ['morning', 'Morning — low sun, long shadows'],
-      ['noon', 'Noon — bright snow'],
-      ['dusk', 'Dusk — fir tops catch the light'],
-      ['night', 'Night — workshop windows aglow'],
-    ];
-    for (const [t, label] of timeLabels) {
-      button(timeRow, label, () => {
-        this.selTime = t;
-        this.show('conditions');
-      }, t === this.selTime ? 'primary' : '');
-    }
+    // The picker is opt-in: unchecked leaves light and weather to chance.
+    const row = el('label', 'check-row');
+    const check = el('input');
+    check.type = 'checkbox';
+    check.checked = this.customize;
+    check.addEventListener('change', () => {
+      this.customize = check.checked;
+      this.show('conditions');
+    });
+    const span = el('span');
+    span.textContent = 'Customize conditions';
+    row.appendChild(check);
+    row.appendChild(span);
+    panel.appendChild(row);
 
-    const weatherRow = el('div', 'btn-row');
-    panel.appendChild(weatherRow);
-    const weatherLabels: Array<[Weather, string]> = [
-      ['clear', 'Clear'],
-      ['lightsnow', 'Light snow'],
-      ['blizzard', 'Blizzard'],
-    ];
-    for (const [w, label] of weatherLabels) {
-      button(weatherRow, label, () => {
-        this.selWeather = w;
-        this.show('conditions');
-      }, w === this.selWeather ? 'primary' : '');
+    txt(
+      panel,
+      'p',
+      'tagline',
+      this.customize
+        ? 'Pick the light and the weather for your race.'
+        : 'Leave it to the pond: light and weather are picked at random for this race.',
+    );
+
+    if (this.customize) {
+      const cols = el('div', 'cond-cols');
+      panel.appendChild(cols);
+
+      const timeCol = el('div', 'cond-col');
+      txt(timeCol, 'h2', null, 'TIME OF DAY');
+      const timeStack = el('div', 'cond-stack');
+      timeCol.appendChild(timeStack);
+      cols.appendChild(timeCol);
+      const timeLabels: Array<[TimeOfDay, string]> = [
+        ['morning', 'Morning — low sun, long shadows'],
+        ['noon', 'Noon — bright snow'],
+        ['dusk', 'Dusk — fir tops catch the light'],
+        ['night', 'Night — workshop windows aglow'],
+      ];
+      for (const [t, label] of timeLabels) {
+        button(timeStack, label, () => {
+          this.selTime = t;
+          this.show('conditions');
+        }, t === this.selTime ? 'sel' : '');
+      }
+
+      const weatherCol = el('div', 'cond-col');
+      txt(weatherCol, 'h2', null, 'WEATHER');
+      const weatherStack = el('div', 'cond-stack');
+      weatherCol.appendChild(weatherStack);
+      cols.appendChild(weatherCol);
+      const weatherLabels: Array<[Weather, string]> = [
+        ['clear', 'Clear'],
+        ['lightsnow', 'Light snow'],
+        ['blizzard', 'Blizzard'],
+      ];
+      for (const [w, label] of weatherLabels) {
+        button(weatherStack, label, () => {
+          this.selWeather = w;
+          this.show('conditions');
+        }, w === this.selWeather ? 'sel' : '');
+      }
     }
 
     txt(panel, 'p', 'hint', 'Any weather can occur at any time of day. In a blizzard the far bank fades, but the peppermints and boost strip stay in view.');
     const btns = el('div', 'btn-row');
     panel.appendChild(btns);
-    button(btns, 'To the Grid', () => this.cb.onConditions(this.selTime, this.selWeather), 'primary');
+    button(
+      btns,
+      'To the Grid',
+      () => {
+        const time = this.customize ? this.selTime : TIMES[Math.floor(Math.random() * TIMES.length)];
+        const weather = this.customize ? this.selWeather : WEATHERS[Math.floor(Math.random() * WEATHERS.length)];
+        this.cb.onConditions(time, weather);
+      },
+      'primary',
+    );
     button(btns, 'Back', () => this.cb.onBack());
   }
 
