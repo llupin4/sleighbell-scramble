@@ -424,10 +424,12 @@ export function buildCourse(track: Track): CourseRefs {
           tileGeo,
           new THREE.MeshBasicMaterial({ color: dark ? COLORS.checkA : COLORS.checkB }),
         );
+        // Lateral and longitudinal offsets are logical px: convert with ws()
+        // or the band spans twice the road width and the tiles gap apart.
         tile.position.set(
-          -HALF_W + (i + 0.5) * ((HALF_W * 2) / cols),
+          ws(-HALF_W + (i + 0.5) * ((HALF_W * 2) / cols)),
           0,
-          (j - 0.5) * 4,
+          ws((j - 0.5) * 4),
         );
         seam.add(tile);
       }
