@@ -33,6 +33,20 @@ only because the batches are tiny. Wall-clock session time (~47 min for the
 whole game) includes tool execution and test runs, so it is not a generation
 throughput figure.
 
+### Model performance (operator-run measurement, flicker-fix session)
+
+Provided by the operator from the llama-server side; the coding session has
+no access to the server log, so these cells are filled from outside data.
+
+| Metric | Measured in this run |
+| --- | ---: |
+| Timed requests | 195 |
+| Total generated tokens | 179,620 |
+| Overall decode speed | 129.6 tok/s |
+| Decode speed on the 101 requests ending above 65,536 context | 126.0 tok/s |
+| Median prompt-processing time per request | 0.23 s |
+| MTP draft tokens accepted | 58.6% |
+
 ## Run it
 
 ```sh
@@ -84,3 +98,127 @@ Human results persist in `localStorage`, one record per player per race.
 - `src/main.ts`, `src/ui.ts` — state machine and HTML menu layer.
 - `tests/` — lap validation, items, scoring arithmetic, track invariants and a
   full headless race.
+
+---
+
+# Extension run report — Midnight Arcade (this branch)
+
+Second Pi session on `feature/midnight-arcade`: the fixed overhead camera is
+replaced by a sparse pseudo-3D chase camera, per the
+`docs/MIDNIGHT_ARCADE_MILESTONE.md` brief. The simulation, input, scoring,
+saves, menus and race rules are unchanged — every edit is in the render layer
+(`src/render/`) plus new tests.
+
+## What changed
+
+- `src/render/chase.ts` — pure projection math (no DOM): a track-anchored
+  chase camera. Arc position trails the racer along the centreline; lateral
+  offset and yaw are exponentially smoothed, which is the single place that
+  absorbs drift, the lap wrap (all arc math goes through wrapping
+  `Track.delta`/`sampleAt`) and recovery teleports (an explicit jump test
+  re-seeds instead of gliding).
+- `src/render/chaseview.ts` — one viewport: projects track edges ahead of the
+  focused racer as short road segments (far-to-near quads), with alternating
+  lavender snowbank patches for speed, the checkered finish seam, sector
+  gate lines, the flashing cyan chevron strip, the flat teal pond, and all
+  pickups/scenery/sleds through the same camera, sorted far-to-near. The
+  focused sled leans with drift, throws skid lines and plumes.
+- `src/render/chaseworld.ts`, `src/render/sprites3d.ts` — rear-view roster art
+  (Santa's hat and pom, Juniper's forked antlers, elf cap, Claus bun,
+  snowperson carrot profile, baker icing) and world sprite painters.
+- `src/render/renderer.ts` — orchestrates the views: Solo gets one
+  full-width view; Two Players gets two simultaneous views of one
+  simulation, each with its own camera, place/lap/candy/item HUD. Countdown
+  and midnight overlays span the canvas. Saved scores and results are
+  untouched, so older entries stay readable.
+- `src/render/scene.ts` — reduced to the shared palette and the top-down card
+  sprite; the pre-rendered overhead scene was superseded on this branch.
+
+No simulation or input changes were needed: the visible candy and its
+collection point are the same world positions the old renderer drew, so the
+routes, gates and items behave exactly as in the baseline.
+
+## Run it
+
+```sh
+npm install
+npm run dev        # dev server
+npm run build && npm run preview
+npm test           # 41 tests: simulation, scoring + chase camera
+```
+
+## Verification performed (headless)
+
+Starting point `39e8d9c` (baseline verified first: 31/31 tests, build OK).
+
+- `tests/chase.test.ts` (10 new tests): projection geometry and near-plane
+  culling; ±π angle wrapping; the lap wrap crosses s=0 without a snap or NaN;
+  a recovery teleport snaps rather than glides; lateral drift is smoothed;
+  a recorded draw of the pond corner contains the road, the flat teal pond,
+  the cyan strip and the P1 HUD with zero non-finite coordinates; both
+  split-screen viewports draw their own player HUD.
+- Both pond lines driven through the normal simulation controls: a wide
+  outside pass collects three peppermints; a tight inside pass activates the
+  boost strip. These use the same `StepInput` shape as the keyboard.
+- Full suite: **41/41 passing**; production build clean (`tsc --noEmit` +
+  Vite, 43.6 kB JS).
+- Frame captures (software rasterizer, `captures/`, gitignored, regenerated
+  with `node -e "require('esbuild').buildSync({entryPoints:['captures/framegen.ts'],bundle:true,platform:'node',format:'cjs',outfile:'captures/framegen.cjs'}) && node captures/framegen.cjs`):
+  pond approach, mid-sweeper (strip + candy + rival in frame), six-sled
+  start grid, top straight, two-player split-screen — and
+  `captures/baseline-pond-approach.bmp` from the pinned overhead renderer
+  (`captures/framegen-old.ts`) at the same 640×360 viewport and scene for
+  the A/B comparison.
+
+Retries during implementation: two test assertions were wrong before the
+code (a spline-bend tolerance and an inverted near/far screen-y check); one
+art fix after inspecting captures (the workshop landmark was wall-sized at
+chase distances, so it moved further off course and shrank).
+
+## Browser verification (added after handoff)
+
+Playwright (npx cache, chromium 1255 / Chrome for Testing 159) drove the
+built game (`vite preview`) with real keyboard events
+(`captures/browser-playtest.cjs`, artifacts in `captures/browser/`,
+full log in `captures/browser/result.json`):
+
+- Menu → New Game → Solo → card pick → Start Race: reached `racing`,
+  clock 1:59, HUD legible in screenshots.
+- Hold `A` 0.7 s: heading rotated ≈ −2.1 rad, speed dropped 56 → 25, sled
+  visibly drifting on the bank with skid lines; camera yaw followed.
+- Hold `D` 0.9 s: heading rotated back ≈ +2.7 rad; camera tracked.
+- `W` (boost/candy key): no errors. `Escape`: PAUSED overlay with
+  Resume/Quit; resumed cleanly.
+- **Zero console errors, warnings or page errors** across the whole run.
+- Still unverified in-browser: two-player split-screen session, tab-switch
+  pause, finish/results/rematch/Highscores flow, frame-time medians/p95.
+
+### Camera arc stutter fix (found by frame-diff probe)
+
+A player-reported flicker was measured, not guessed: consecutive-frame
+pixel diffs (`captures/flicker-probe.cjs`) showed periodic 9–26 % whole-scene
+spikes while the sled itself moved smoothly. Cause: `Track.project()` returns
+the arc position of the nearest ~2 px centreline sample, so the chase camera
+crawled then lurched once per sample. Fix: added `Track.projectFine()` /
+`Track.frameAt()` (segment-interpolated position and normal) and switched the
+camera, road rings and track-anchored sprites to them; the sim keeps the
+quantised `project()` for lap/gate logic. After the fix the frame-diff probes
+show a flat ~1.7–2 % baseline with no periodic spikes, and a regression test
+(`tests/chase.test.ts`) asserts no stalled or lurching camera step.
+- **llama-server timing table**: resolved — the operator supplied the
+  server-side measurement (see "Model performance (operator-run measurement)"
+  above); the session itself still has no access to the server log.
+
+## Human follow-ups
+
+1. `npm run dev`, then the remaining acceptance route from the milestone:
+   wide pass (three peppermints) vs tight pass (inside strip) at the pond;
+   pass a rival; reach the finish seam; Two Players with both views; tab
+   switch; finish, refresh, inspect Highscores and rematch.
+2. Judge the A/B pair `captures/chase-pond-approach.bmp` vs
+   `captures/baseline-pond-approach.bmp`: can you identify the rider, choose
+   either route in time, and read the turn direction before steering?
+3. Sample median/p95 frame times on the busy pond section, solo and
+   two-player, on both builds.
+4. Fill the server-derived cells of the milestone timing table from the
+   llama-server log.

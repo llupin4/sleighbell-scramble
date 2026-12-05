@@ -13,3 +13,5 @@ captures/
 
 # local env (credentials must never be committed)
 .env
+# pi agent local state
+.pi/

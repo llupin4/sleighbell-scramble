@@ -172,8 +172,13 @@ export class Track {
   }
 
   sampleAt(s: number): TrackSample {
+    return this.samples[this.sampleIdxAt(s)];
+  }
+
+  /** Index of the last sample at or before arc length s (wraps). */
+  sampleIdxAt(s: number): number {
     const L = this.length;
-    let w = ((s % L) + L) % L;
+    const w = ((s % L) + L) % L;
     // Binary search by arc length.
     let lo = 0;
     let hi = this.samples.length - 1;
@@ -182,7 +187,41 @@ export class Track {
       if (this.samples[mid].s <= w) lo = mid;
       else hi = mid - 1;
     }
-    return this.samples[lo];
+    return lo;
+  }
+
+  /**
+   * Point on the centreline at arc length s, linearly interpolated between
+   * the two bracketing samples. sampleAt() snaps to the ~2px sample grid,
+   * which makes anything driven by it (the chase camera) crawl-then-lurch;
+   * rendering wants the smooth version.
+   */
+  pointAt(s: number): { x: number; y: number } {
+    const f = this.frameAt(s);
+    return { x: f.x, y: f.y };
+  }
+
+  /**
+   * Smooth track frame at arc length s: position and normal linearly
+   * interpolated between the bracketing samples. sampleAt() snaps to the
+   * ~2px sample grid, which makes anything driven by it (the chase camera
+   * and the road rings) crawl-then-lurch instead of gliding.
+   */
+  frameAt(s: number): { x: number; y: number; nx: number; ny: number } {
+    const L = this.length;
+    const w = ((s % L) + L) % L;
+    const i = this.sampleIdxAt(w);
+    const a = this.samples[i];
+    const b = this.samples[(i + 1) % this.samples.length];
+    const bs = b.s >= a.s ? b.s : b.s + L;
+    const span = bs - a.s;
+    const f = span > 0 ? Math.max(0, Math.min(1, (w - a.s) / span)) : 0;
+    let nx = a.nx + (b.nx - a.nx) * f;
+    let ny = a.ny + (b.ny - a.ny) * f;
+    const len = Math.hypot(nx, ny) || 1;
+    nx /= len;
+    ny /= len;
+    return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, nx, ny };
   }
 
   /**
@@ -218,6 +257,40 @@ export class Track {
     const lat = dx * p.nx + dy * p.ny;
     return { s: p.s, lat, index: best };
   }
+
+  /**
+   * Like project(), but refines the arc length by projecting the point onto
+   * the two centreline segments adjacent to the nearest sample. The plain
+   * result snaps to the ~2px sample grid, which made the chase camera (and
+   * everything anchored to it) lurch once per sample instead of gliding.
+   * Only used for rendering; lap/gate logic keeps the quantised version.
+   */
+  projectFine(x: number, y: number, hintIndex = -1): { s: number; lat: number; index: number } {
+    const base = this.project(x, y, hintIndex);
+    const m = this.samples.length;
+    const L = this.length;
+    let bestS = base.s;
+    let bestLat = base.lat;
+    let bestD = Infinity;
+    for (const j of [(base.index - 1 + m) % m, base.index]) {
+      const a = this.samples[j];
+      const b = this.samples[(j + 1) % m];
+      const ex = b.x - a.x;
+      const ey = b.y - a.y;
+      const len2 = ex * ex + ey * ey || 1e-9;
+      const t = Math.max(0, Math.min(1, ((x - a.x) * ex + (y - a.y) * ey) / len2));
+      const qx = a.x + t * ex;
+      const qy = a.y + t * ey;
+      const d = (x - qx) * (x - qx) + (y - qy) * (y - qy);
+      if (d < bestD) {
+        bestD = d;
+        bestS = (((a.s + t * Math.sqrt(len2)) % L) + L) % L;
+        bestLat = (x - qx) * a.nx + (y - qy) * a.ny;
+      }
+    }
+    return { s: bestS, lat: bestLat, index: base.index };
+  }
+
 
   /** Signed shortest arc distance from a to b along the loop, in (-L/2, L/2]. */
   delta(a: number, b: number): number {

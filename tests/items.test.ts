@@ -169,4 +169,31 @@ describe('recovery', () => {
     expect(r.laps).toBe(1);
     expect(r.sectorsDone).toBe(2);
   });
+
+  it('pins the render interpolation across a recovery teleport', () => {
+    const sim = makeSim(1);
+    const r = sim.racers[0];
+    r.stuckTime = 3.5;
+    sim.step(noInputs(sim));
+    expect(sim.events.some((e) => e.type === 'recover')).toBe(true);
+    // prev must equal current, or the sled smears across the frame for one
+    // render frame.
+    expect(r.prevX).toBe(r.x);
+    expect(r.prevY).toBe(r.y);
+    expect(r.prevHeading).toBe(r.heading);
+  });
+});
+
+describe('render interpolation snapshots', () => {
+  it('keeps prev at the pre-step state while the racer moves', () => {
+    const sim = makeSim(1);
+    const r = sim.racers[0];
+    const x0 = r.x;
+    const y0 = r.y;
+    sim.step(noInputs(sim));
+    // After one step prev is the start state and the racer has moved on.
+    expect(r.prevX).toBe(x0);
+    expect(r.prevY).toBe(y0);
+    expect(Math.hypot(r.x - r.prevX, r.y - r.prevY)).toBeGreaterThan(0);
+  });
 });
