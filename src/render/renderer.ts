@@ -19,7 +19,7 @@ import { drawHudBar, drawCountdown, drawMidnight } from './hud';
 import { buildCourse, buildSky, buildLights, type CourseRefs } from './three/course';
 import { RacerSprites, PuffClouds } from './three/racers3d';
 import { makeCharacterSprites, type FrameName } from './three/spriteart';
-import { JuniperArt } from './three/juniper-art';
+import { CharacterArt, DRAWN_ART_CHARACTERS } from './three/character-art';
 import { chasePose, CAM3D } from './three/camera3d';
 
 export interface DrawState {
@@ -67,8 +67,8 @@ export class Renderer {
   private viewCount = -1;
   private lastSim: Sim | null = null;
   private textureCache = new Map<string, Record<FrameName, THREE.Texture>>();
-  private juniperArt = new JuniperArt();
-  private juniperSwapPending = false;
+  private charArt = new Map<string, CharacterArt>();
+  private artSwapPending = false;
   private cssW = VIEW_W;
   private cssH = VIEW_H;
 
@@ -96,10 +96,14 @@ export class Renderer {
     this.scene.add(this.course.group, buildSky(), buildLights());
     this.sprites = new RacerSprites(this.scene);
     this.puffs = new PuffClouds(this.scene);
-    this.juniperArt.onReady = () => {
-      this.juniperSwapPending = true;
-    };
-    this.juniperArt.load();
+    for (const id of DRAWN_ART_CHARACTERS) {
+      const art = new CharacterArt(id);
+      art.onReady = () => {
+        this.artSwapPending = true;
+      };
+      art.load();
+      this.charArt.set(id, art);
+    }
     this.resize();
   }
 
@@ -129,10 +133,10 @@ export class Renderer {
       t.anisotropy = 2;
       tex[name] = t;
     }
-    // Juniper alone uses drawn SVG frames; procedural art stays the fallback
+    // Drawn SVG frames per character; procedural art stays the fallback
     // until the files land, and for any frame that fails to load.
-    if (characterId === 'juniper') {
-      const art = this.juniperArt;
+    const art = this.charArt.get(characterId);
+    if (art) {
       if (art.has('rear34')) {
         tex.rear34 = art.texture('rear34')!;
       }
@@ -187,11 +191,11 @@ export class Renderer {
     }
     this.layoutViews();
 
-    // Juniper's SVG frames can land after the first draw (menu-to-race is
+    // Drawn SVG frames can land after the first draw (menu-to-race is
     // usually long enough, but not guaranteed); rebuild the lineup once.
-    if (this.juniperSwapPending) {
-      this.juniperSwapPending = false;
-      this.textureCache.delete('juniper');
+    if (this.artSwapPending) {
+      this.artSwapPending = false;
+      this.textureCache.clear();
       this.sprites.setLineup(sim, (id) => this.textures(id));
     }
 
