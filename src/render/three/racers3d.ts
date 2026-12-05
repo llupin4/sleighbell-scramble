@@ -86,6 +86,7 @@ class RacerSprite {
   private shield: THREE.Mesh;
   private glow: THREE.Mesh;
   private haze: THREE.Mesh;
+  private marker?: THREE.Mesh; // human chevron marker
   private materials: Record<FrameName, THREE.Material>;
 
   constructor(public readonly racerId: number, tex: SpriteTextures, isHuman: boolean, slot: number) {
@@ -143,25 +144,26 @@ class RacerSprite {
     this.group.add(shadow, this.glow, this.haze, this.pivot);
     this.pivot.add(this.shield);
 
-    // Human marker pennant so the player finds their own sled instantly.
+    // Human marker: a chevron pointing down, hovering directly above the
+    // sled. It rides the yaw billboard so it faces whichever camera is
+    // rendering, and reads from every angle unlike a side pennant.
     if (isHuman) {
       const color = slot === 1 ? 0x41d6ff : 0xffd23f;
-      const pole = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.03, 0.03, SLED_H * 1.1, 4),
-        new THREE.MeshBasicMaterial({ color: 0x3a3f55 }),
-      );
-      pole.position.set(SLED_H * 0.42, SLED_H * 0.55, 0);
       const shape = new THREE.Shape();
-      shape.moveTo(0, 0);
-      shape.lineTo(SLED_H * 0.42, -SLED_H * 0.09);
-      shape.lineTo(0, -SLED_H * 0.2);
+      shape.moveTo(-0.5, 0.5);
+      shape.lineTo(0, -0.1);
+      shape.lineTo(0.5, 0.5);
+      shape.lineTo(0.5, 0.18);
+      shape.lineTo(0, -0.42);
+      shape.lineTo(-0.5, 0.18);
       shape.closePath();
-      const flag = new THREE.Mesh(
+      this.marker = new THREE.Mesh(
         new THREE.ShapeGeometry(shape),
         new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }),
       );
-      flag.position.set(SLED_H * 0.42, SLED_H * 1.06, 0);
-      this.pivot.add(pole, flag);
+      this.marker.scale.setScalar(SLED_H * 0.5);
+      this.marker.position.y = SLED_H * 1.45;
+      this.pivot.add(this.marker);
     }
   }
 
@@ -175,6 +177,9 @@ class RacerSprite {
     this.glow.visible = boosting;
     this.haze.visible = slowed;
     this.shield.visible = shielded;
+    if (this.marker) {
+      this.marker.position.y = SLED_H * 1.45 + Math.sin(now * 4 + this.racerId) * 0.12;
+    }
     if (shielded) {
       (this.shield.material as THREE.MeshBasicMaterial).opacity =
         0.5 + Math.sin(now * 8) * 0.25;

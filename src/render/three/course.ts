@@ -49,6 +49,8 @@ export interface CourseRefs {
   spots: Array<{ mesh: THREE.Object3D; spot: FeatureSpot; kind: 'candy' | 'present' }>;
   /** Trees for cheap sway, optional. */
   trees: THREE.Group;
+  /** Clocktower hands, driven by the race clock each frame. */
+  clock: { minute: THREE.Object3D; hour: THREE.Object3D };
 }
 
 const COLORS = {
@@ -232,19 +234,25 @@ function makeClocktower(): THREE.Group {
     new THREE.MeshBasicMaterial({ color: COLORS.amber }),
   );
   face.position.set(0, ws(38), ws(7.2));
-  const hands = new THREE.Mesh(
-    new THREE.BoxGeometry(ws(0.5), ws(3.2), ws(0.3)),
-    new THREE.MeshBasicMaterial({ color: 0x2a1608 }),
-  );
-  hands.position.set(0, ws(38.8), ws(7.35));
-  const hands2 = new THREE.Mesh(
-    new THREE.BoxGeometry(ws(2.2), ws(0.5), ws(0.3)),
-    new THREE.MeshBasicMaterial({ color: 0x2a1608 }),
-  );
-  hands2.position.set(ws(0.8), ws(38), ws(7.35));
+  // Hands pivot at the face centre (geometry offset so the origin is the
+  // pivot); the renderer drives them from the race clock so the tower shows
+  // the real time remaining — two minutes to midnight at the bell.
+  const handMat = new THREE.MeshBasicMaterial({ color: 0x2a1608 });
+  const minute = makeHand(ws(3.4), ws(0.5), handMat);
+  const hour = makeHand(ws(2.3), ws(0.65), handMat);
+  minute.position.set(0, ws(38), ws(7.35));
+  hour.position.set(0, ws(38), ws(7.4));
   keep.castShadow = true;
-  g.add(keep, roof, face, hands, hands2);
+  g.add(keep, roof, face, minute, hour);
+  g.userData.clock = { minute, hour };
   return g;
+}
+
+/** Clock hand: a bar whose origin sits at the dial centre, pointing +y. */
+function makeHand(len: number, width: number, mat: THREE.Material): THREE.Mesh {
+  const geo = new THREE.BoxGeometry(width, len, 0.3);
+  geo.translate(0, len / 2, 0);
+  return new THREE.Mesh(geo, mat);
 }
 
 /** The toy workshop: low warm-lit building with a gable roof. */
@@ -392,34 +400,42 @@ export function buildCourse(track: Track): CourseRefs {
   // Face the +z clock dial toward a point on the course (sweeper approach).
   tower.rotation.y = Math.atan2(wx(455) - wx(599), wz(150) - wz(118));
   group.add(tower);
+  const clock = tower.userData.clock as { minute: THREE.Object3D; hour: THREE.Object3D };
   const workshop = makeWorkshop();
   workshop.position.set(wx(300), 0, wz(62));
   group.add(workshop);
 
-  // Checkered finish seam across the course at s=0.
+  // Checkered finish seam across the course at s=0. Tiles are laid out in a
+  // local frame (x = across the road, z = along it) and the whole seam is
+  // yawed to the track tangent; per-tile world offsets with axis-aligned
+  // planes overlapped wherever the line is not parallel to an axis.
   {
-    const f0 = frame(track, 0.5);
+    const f0 = frame(track, 0);
     const seam = new THREE.Group();
     const cols = 8;
     const cellW = ws((HALF_W * 2) / cols);
     const cellD = ws(4);
+    const tileGeo = new THREE.PlaneGeometry(cellW, cellD);
+    tileGeo.rotateX(-Math.PI / 2);
     for (let i = 0; i < cols; i++) {
       for (let j = 0; j < 2; j++) {
         const dark = (i + j) % 2 === 0;
         const tile = new THREE.Mesh(
-          new THREE.PlaneGeometry(cellW, cellD),
+          tileGeo,
           new THREE.MeshBasicMaterial({ color: dark ? COLORS.checkA : COLORS.checkB }),
         );
-        tile.rotation.x = -Math.PI / 2;
-        const lat = -HALF_W + (i + 0.5) * (HALF_W * 2) / cols;
         tile.position.set(
-          f0.x + f0.nx * ws(lat) + f0.tx * ws((j - 0.5) * 4),
-          ws(0.36),
-          f0.z + f0.nz * ws(lat) + f0.tz * ws((j - 0.5) * 4),
+          -HALF_W + (i + 0.5) * ((HALF_W * 2) / cols),
+          0,
+          (j - 0.5) * 4,
         );
         seam.add(tile);
       }
     }
+    // rotation.y = γ maps local +x to (cos γ, -sin γ) in (x, z); pick γ so it
+    // lands on the road normal.
+    seam.rotation.y = Math.atan2(-f0.nz, f0.nx);
+    seam.position.set(f0.x, ws(0.36), f0.z);
     group.add(seam);
   }
 
@@ -461,6 +477,10 @@ export function buildCourse(track: Track): CourseRefs {
     shape.lineTo(0, -0.1);
     shape.closePath();
     const chevGeo = new THREE.ShapeGeometry(shape);
+    // Bake the flat orientation into the geometry (tip toward -z) so the only
+    // per-instance rotation is a single yaw; mixing rotation.x and rotation.z
+    // on one Euler left the arrows pointing in random directions.
+    chevGeo.rotateX(-Math.PI / 2);
     const span = ((s1 - s0) % L + L) % L;
     const n = Math.max(2, Math.round(span / 9));
     for (let i = 0; i < n; i++) {
@@ -468,9 +488,9 @@ export function buildCourse(track: Track): CourseRefs {
       const f = frame(track, s);
       const chev = new THREE.Mesh(chevGeo, chevMat);
       chev.scale.setScalar(ws(6));
-      chev.rotation.x = -Math.PI / 2;
-      // Tangent to the road: rotate about Y so the arrow points along travel.
-      chev.rotation.z = Math.atan2(f.tx, -f.tz) + Math.PI;
+      // Tip starts at (0, -1) in (x, z); yaw β sends it to (tx, tz) when
+      // sin β = -tx and cos β = -tz.
+      chev.rotation.y = Math.atan2(-f.tx, -f.tz);
       chev.position.set(
         f.x + f.nx * ws(stripLat), ws(0.5), f.z + f.nz * ws(stripLat),
       );
@@ -496,7 +516,7 @@ export function buildCourse(track: Track): CourseRefs {
     spots.push({ mesh, spot, kind: 'present' });
   }
 
-  return { group, boostMat, spots, trees };
+  return { group, boostMat, spots, trees, clock };
 }
 
 /** Night sky: gradient-less backdrop, a moon disc and a sparse star field. */

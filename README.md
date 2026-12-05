@@ -361,3 +361,12 @@ npm test               # 60 tests: sim, scoring, chase camera, 3D world + HUD
 3. Visual open items from this session: workshop warm windows never appeared
    in a capture, ice crack lines are subtle at chase distance, and the
    striped snowbank band can read as corduroy at close range.
+
+- Fixed after the first screenshot review: the finish seam is now one yaw-aligned
+  group of checker tiles (per-tile world offsets with axis-aligned planes
+  overlapped off-axis); the boost chevrons carry their flat orientation baked
+  into the geometry with a single yaw (mixing `rotation.x` and `rotation.z` on
+  one Euler pointed them every which way); the side pennant is replaced by a
+  down-pointing chevron hovering over each human sled, billboarded per camera;
+  the clocktower hands are driven by the race clock, so they start nearly
+  together at two minutes to midnight and converge on twelve.

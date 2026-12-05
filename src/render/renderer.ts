@@ -7,6 +7,7 @@
 // letterboxed rectangle.
 
 import { VIEW_W, VIEW_H } from '../game/track';
+import { RACE } from '../game/constants';
 import type { Track } from '../game/track';
 import type { Sim, Racer } from '../game/sim';
 import * as THREE from 'three';
@@ -200,6 +201,13 @@ export class Renderer {
     // Boost strip pulse: legible against the snow, strongest contrast stays
     // on the riders and the race decision.
     this.course.boostMat.opacity = 0.55 + 0.35 * Math.sin(now * 8);
+    // The tower shows the race clock: the bell is two minutes to midnight,
+    // so the hands start nearly together and converge on 12 as time runs out.
+    const elapsed = RACE.duration - sim.timeLeft;
+    const minutes = 58 + elapsed / 60;
+    // Viewed from the south the dial runs clockwise, which is negative z.
+    this.course.clock.minute.rotation.z = -((minutes / 60) * Math.PI * 2);
+    this.course.clock.hour.rotation.z = -(((11 + minutes / 60) / 12) * Math.PI * 2);
     // Pickups follow the sim's respawn state; discs spin and bob. Sim spots
     // are built in track order (candy first, then presents), so indices align.
     this.course.spots.forEach(({ mesh, spot }, i) => {
