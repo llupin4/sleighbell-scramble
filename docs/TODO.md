@@ -7,3 +7,4 @@
 - [ ] Add a map overlay in the top left, maybe we can reuse the original canvas design for this?
 - [ ] Make the peppermints and powerups slightly smaller
 - [ ] Add random spawn locations for the peppermints and powerups, at most 2-3 powerups and 6-10 peppermints
+- [ ] On the main menu lets show the game being played behind it (AI sledders only) maybe with a camera that slowly sweeps around the course or focuses on different sledders? random time/weather for this

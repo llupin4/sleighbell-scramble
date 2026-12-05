@@ -234,9 +234,20 @@ export class Ui {
   }
 
   private controls(panel: HTMLElement): void {
+    // Wide panel with the two tables side by side so the dialog never
+    // scrolls, even at the 960x540 design size.
+    panel.classList.add('wide');
     txt(panel, 'h1', null, 'CONTROLS');
+    const duo = el('div', 'duo');
+    panel.appendChild(duo);
+    const left = el('div', 'duo-col');
+    const right = el('div', 'duo-col');
+    duo.appendChild(left);
+    duo.appendChild(right);
+    txt(left, 'h2', null, 'DRIVING');
+    txt(right, 'h2', null, 'POWER-UPS');
     const table = el('table', 'controls');
-    panel.appendChild(table);
+    left.appendChild(table);
     const head = table.createTHead().insertRow();
     for (const t of this.solo ? ['Action', 'Your keys'] : ['Action', 'P1', 'P2']) th(head, t);
     const rows: Array<[string, string, string]> = [
@@ -254,9 +265,8 @@ export class Ui {
       // Solo players see one column; the arrow keys still work in Solo.
       if (!this.solo) td(row, p2);
     }
-    txt(panel, 'h2', null, 'POWER-UPS');
     const pt = el('table', 'controls');
-    panel.appendChild(pt);
+    right.appendChild(pt);
     const phead = pt.createTHead().insertRow();
     for (const t of ['Pickup', 'Use with', 'What it does']) th(phead, t);
     const itemKey = this.solo ? 'Left Shift' : 'Left Shift / Enter';
