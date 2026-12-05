@@ -4,7 +4,10 @@
 - [x] Add more coins to the track that randomly appear, make powerups randomly appear too
 - [x] Make it clearer what powerup you have and what to press to use it, and what it does
 - [x] Make the HUD feel part of the game: character card top right, clock and place top middle, three boost peppermints bottom right that flash with their key when a boost is ready, held item bottom left; use a fun bundled font for all text
-- [ ] Add a map overlay in the top left, maybe we can reuse the original canvas design for this?
-- [ ] Make the peppermints and powerups slightly smaller
-- [ ] Add random spawn locations for the peppermints and powerups, at most 2-3 powerups and 6-10 peppermints
-- [ ] On the main menu lets show the game being played behind it (AI sledders only) maybe with a camera that slowly sweeps around the course or focuses on different sledders? random time/weather for this
+- [x] Add a map overlay in the top left, maybe we can reuse the original canvas design for this?
+- [x] Make the peppermints and powerups slightly smaller
+- [x] Add random spawn locations for the peppermints and powerups, at most 2-3 powerups and 6-10 peppermints
+- [x] On the main menu lets show the game being played behind it (AI sledders only) maybe with a camera that slowly sweeps around the course or focuses on different sledders? random time/weather for this
+- [ ] Rebalance race scoring so both laps and finishing position matter. Award 100 points per completed lap, plus a finish bonus of 400 / 250 / 150 / 90 / 50 / 20 for 1st through 6th. Show lap points and finish bonus separately on the results screen.
+- [ ] Fix the NaN in the results. A six-racer finish should show exactly six racers, each with a numeric score. Verify that a six-lap finish produces 1,000 / 850 / 750 / 690 / 650 / 620.
+- [ ] Add a very Christmas themed and cheerful song on the win screen
