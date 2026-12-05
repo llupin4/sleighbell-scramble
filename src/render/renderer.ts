@@ -17,6 +17,7 @@ import { interpRacer } from './three/racers3d';
 import { characterById } from '../game/roster';
 import { drawSledSprite, PALETTE } from './scene';
 import { drawHudBar, drawCountdown, drawBellBanner, drawItemToast, hudScale } from './hud';
+import { drawMinimap } from './minimap';
 import { buildCourse, buildSky, buildLights, yawToCamera, makePickupMesh, type CourseRefs } from './three/course';
 import { DYNAMIC } from '../game/constants';
 import {
@@ -351,6 +352,9 @@ export class Renderer {
       const r = rects[i];
       if (!r) return;
       drawHudBar(ctx, sim, focus, r.x, r.y, r.w, r.h, state.now);
+      // Course map top left, on the same viewport scale as the rest of the HUD.
+      const hs = hudScale(r.w, r.h);
+      drawMinimap(ctx, sim, this.track, focus, r.x + 8 * hs, r.y + 8 * hs, hs);
       // A toast when the held item changes, so the key and the effect are
       // learned at pickup time, not only from the controls screen.
       const slot = focus.slot;
@@ -366,7 +370,6 @@ export class Renderer {
       }
       const flash = this.itemFlash[slot];
       if (flash && state.now < flash.until) {
-        const hs = hudScale(r.w, r.h);
         drawItemToast(ctx, r.x + r.w / 2, r.y + r.h - 26 * hs, flash.text, (flash.until - state.now) / 0.5, hs);
       }
     });

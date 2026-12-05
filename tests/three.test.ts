@@ -14,6 +14,7 @@ import { chasePose, CAM3D } from '../src/render/three/camera3d';
 import { pickFrame, interpRacer, rear34Variant } from '../src/render/three/racers3d';
 import { splitRects } from '../src/render/renderer';
 import { drawHudBar, drawCountdown, drawBellBanner, drawItemToast, hudScale } from '../src/render/hud';
+import { drawMinimap } from '../src/render/minimap';
 import { drawPeppermint2D, drawPresent2D } from '../src/render/three/pickupart';
 import { wx, wz, ws } from '../src/render/three/convert';
 import { ChaseCam } from '../src/render/chase';
@@ -331,6 +332,7 @@ function makeStubCtx() {
     quadraticCurveTo(a: number, b: number, c: number, d: number) { check('quadraticCurveTo', [a, b, c, d]); },
     arc(x: number, y: number, r: number) { check('arc', [x, y, r]); },
     ellipse(x: number, y: number, rx: number, ry: number) { check('ellipse', [x, y, rx, ry]); },
+    setLineDash(a: number[]) { calls.push({ op: 'setLineDash', args: a }); },
     fill() { calls.push({ op: 'fill', args: [], style: String(this.fillStyle) }); },
     stroke() { calls.push({ op: 'stroke', args: [], style: String(this.strokeStyle) }); },
     fillRect(x: number, y: number, w: number, h: number) { check('fillRect', [x, y, w, h]); },
@@ -342,6 +344,19 @@ function makeStubCtx() {
     badArgs: number;
   };
 }
+
+describe('minimap overlay', () => {
+  it('draws scenery, pickups and racer dots without NaN', () => {
+    const sim = makeSim(6);
+    const ctx = makeStubCtx();
+    drawMinimap(ctx, sim, track, sim.racers[0], 8, 8, 1);
+    expect(ctx.badArgs).toBe(0);
+    // Dashed centreline and gates use setLineDash.
+    expect(ctx.calls.some((c) => c.op === 'setLineDash')).toBe(true);
+    // At least the six racer dots.
+    expect(ctx.calls.filter((c) => c.op === 'arc').length).toBeGreaterThanOrEqual(6);
+  });
+});
 
 describe('HUD overlay', () => {
   it('shows the clock, place, held item and boost key', () => {

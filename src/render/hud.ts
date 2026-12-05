@@ -38,7 +38,7 @@ function formatClock(seconds: number): string {
 }
 
 /** A rounded themed panel: fill plus border in one path. */
-function panel(
+export function drawPanel(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
@@ -107,7 +107,7 @@ export function drawHudBar(
   const bh = 40 * s;
   const bx = x + w / 2 - bw / 2;
   const by = y + 6 * s;
-  panel(ctx, bx, by, bw, bh, 9 * s, 'rgba(16, 20, 44, 0.82)', 'rgba(255, 210, 63, 0.4)', 1.5 * s);
+  drawPanel(ctx, bx, by, bw, bh, 9 * s, 'rgba(16, 20, 44, 0.82)', 'rgba(255, 210, 63, 0.4)', 1.5 * s);
   const urgent = sim.timeLeft <= 10 && sim.phase === 'racing';
   ctx.textAlign = 'center';
   ctx.font = font(800, 20 * s);
@@ -121,7 +121,7 @@ export function drawHudBar(
   const cs = 46 * s;
   const cx = x + w - cs - 8 * s;
   const cy = y + 6 * s;
-  panel(ctx, cx, cy, cs, cs, 9 * s, 'rgba(16, 20, 44, 0.82)', color, 1.5 * s);
+  drawPanel(ctx, cx, cy, cs, cs, 9 * s, 'rgba(16, 20, 44, 0.82)', color, 1.5 * s);
   // No clip: the sprite is scaled to sit inside the card, and the stub ctx
   // in tests has no clip.
   ctx.save();
@@ -144,7 +144,7 @@ export function drawHudBar(
   const ih = 38 * s;
   const ix = x + 8 * s;
   const iy = y + h - ih - 8 * s;
-  panel(
+  drawPanel(
     ctx,
     ix,
     iy,
@@ -175,7 +175,7 @@ export function drawHudBar(
   if (ready) {
     // Gentle flash so an affordable boost never waits to be noticed.
     const pulse = 0.1 + 0.1 * (0.5 + 0.5 * Math.sin(now * 5));
-    panel(ctx, bxr, byr, clusterW, ih, 9 * s, `rgba(255, 210, 63, ${pulse.toFixed(3)})`, 'rgba(255, 210, 63, 0.85)', 1.5 * s);
+    drawPanel(ctx, bxr, byr, clusterW, ih, 9 * s, `rgba(255, 210, 63, ${pulse.toFixed(3)})`, 'rgba(255, 210, 63, 0.85)', 1.5 * s);
   }
   const filled = Math.min(focus.candy, CANDY.cost);
   for (let i = 0; i < CANDY.cost; i++) {
