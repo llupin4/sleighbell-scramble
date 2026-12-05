@@ -55,7 +55,7 @@ export interface CourseRefs {
   /** Workshop window material: the conditions preset brightens it at night. */
   windows: THREE.MeshBasicMaterial;
   /** Shared fir materials: the conditions preset re-tints the forest. */
-  firs: { low: THREE.MeshLambertMaterial; top: THREE.MeshLambertMaterial };
+  firs: { low: THREE.MeshLambertMaterial; top: THREE.MeshBasicMaterial };
 }
 
 const COLORS = {
@@ -70,6 +70,7 @@ const COLORS = {
   post: 0x5d4331,
   fir: 0x173420,
   firLight: 0x1f4a2c,
+  firSnow: 0xeef5fc,
   trunk: 0x4a3220,
   tower: 0x3a3355,
   amber: 0xffb84d,
@@ -157,10 +158,12 @@ function ribbon(
   return mesh;
 }
 
-/** One fir: trunk + two stacked cones, optionally snow-capped. */
+/** One fir: trunk + two stacked cones. The top cone is the snow cap, so
+ *  every tree reads snow-topped in every scene; the cap material is shared
+ *  and the conditions preset cools it for dusk and night. */
 function makeTree(
   size: number,
-  mats: { trunk: THREE.MeshLambertMaterial; low: THREE.MeshLambertMaterial; top: THREE.MeshLambertMaterial },
+  mats: { trunk: THREE.MeshLambertMaterial; low: THREE.MeshLambertMaterial; top: THREE.MeshBasicMaterial },
 ): THREE.Group {
   const g = new THREE.Group();
   const h = ws(size) * 1.6; // logical px → units, a bit taller than drawn
@@ -397,7 +400,7 @@ export function buildCourse(track: Track): CourseRefs {
   const treeMats = {
     trunk: new THREE.MeshLambertMaterial({ color: COLORS.trunk }),
     low: new THREE.MeshLambertMaterial({ color: COLORS.fir }),
-    top: new THREE.MeshLambertMaterial({ color: COLORS.firLight }),
+    top: new THREE.MeshBasicMaterial({ color: COLORS.firSnow }),
   };
   const trees = new THREE.Group();
   for (const t of makeTrees(track)) {

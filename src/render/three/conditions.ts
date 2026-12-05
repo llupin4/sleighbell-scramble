@@ -31,7 +31,8 @@ export interface SkyPreset {
   stars: boolean;
   /** Workshop window glow: bright at night, dim in daylight. */
   windowColor: number;
-  /** Shared fir tints: dusk turns the tips gold so they catch the light. */
+  /** Shared fir tints: the cap is snow in every preset; dusk and night cool
+   *  it so the caps catch the rim and moon light instead of turning brown. */
   firLow: number;
   firTop: number;
 }
@@ -45,7 +46,7 @@ export const TIME_PRESETS: Record<TimeOfDay, SkyPreset> = {
     keyPos: [-130, 38, -40],
     sun: true, moon: false, stars: false,
     windowColor: 0x8a6430,
-    firLow: 0x1f4a2c, firTop: 0x2f6a3c,
+    firLow: 0x1f4a2c, firTop: 0xdde8f4,
   },
   // High bright sun: short shadows, the snow reads almost white.
   noon: {
@@ -55,11 +56,11 @@ export const TIME_PRESETS: Record<TimeOfDay, SkyPreset> = {
     keyPos: [10, 150, 40],
     sun: true, moon: false, stars: false,
     windowColor: 0x6e5228,
-    firLow: 0x1f4a2c, firTop: 0x2f6a3c,
+    firLow: 0x1f4a2c, firTop: 0xf0f6fc,
   },
-  // Orange rim light that catches the tops of the firs; sky goes violet.
+  // Orange rim light that catches the snow caps; sky goes violet.
   // The key stays brighter than it looks so the dark firs read as silhouettes
-  // with lit tips rather than black cut-outs.
+  // with lit caps rather than black cut-outs.
   dusk: {
     bg: 0x6a4a74,
     hemiSky: 0x8a5f95, hemiGround: 0x3a3055, hemiIntensity: 0.9,
@@ -67,7 +68,7 @@ export const TIME_PRESETS: Record<TimeOfDay, SkyPreset> = {
     keyPos: [-120, 40, 30],
     sun: true, moon: false, stars: false,
     windowColor: 0xd98f38,
-    firLow: 0x24422a, firTop: 0x8a7a3a,
+    firLow: 0x24422a, firTop: 0xcfd6e6,
   },
   // The original moonlit pond: cool blue key, moon and stars.
   night: {
@@ -77,7 +78,7 @@ export const TIME_PRESETS: Record<TimeOfDay, SkyPreset> = {
     keyPos: [-60, 90, -70],
     sun: false, moon: true, stars: true,
     windowColor: 0xffb84d,
-    firLow: 0x12271a, firTop: 0x1a3a24,
+    firLow: 0x12271a, firTop: 0xa8b8d0,
   },
 };
 
