@@ -15,7 +15,7 @@
 - [x] switch the game from time to laps, make that configurable. Default 6 laps as it is about 2 minutes or so. Once a player finishes they are controlled by an AI and the screen shows "Finished!" with their pole position in large letters in the middle
 - [x] Reduce # of peppermints and power ups by half, it's too chaotic with the current level
 - [x] The "Finished" screen should stay up until the race fully concludes.
-- [ ] Update "About" screen to include scoring updates.
+- [x] Update "About" screen to include scoring updates.
 - [ ] Revise the trees to look snow topped white all the time, they look brown in some scenes.
 
 # New powerups
