@@ -384,17 +384,18 @@ export class Ui {
 
   private about(panel: HTMLElement): void {
     txt(panel, 'h1', null, 'ABOUT');
-    txt(panel, 'p', null, `Concept and direction: ${CREATOR}.`);
+    const cred = el('p');
+    cred.append('Concept and direction: ');
+    const link = el('a');
+    link.href = 'https://github.com/llupin4';
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.textContent = CREATOR;
+    cred.append(link, '.');
+    panel.appendChild(cred);
     txt(panel, 'p', null,
       'Implementation: unsloth/Qwen4-35B-A3B-GGUF (UD-Q4_K_XL) via Pi on llama-server.');
     txt(panel, 'p', null, 'Third-party assets: none — every sprite, sound and drift is generated in code.');
-    // Quoted from SCORE so the copy cannot drift from the rules again.
-    txt(panel, 'p', 'scoring-rule',
-      `Scoring: ${SCORE.perLap} points for every completed lap, plus a finish bonus of ` +
-      `${SCORE.placeBonus.join(', ')} for first through sixth place. A lap needs every ` +
-      'sector gate in order, then a forward crossing of the finish line. Results list lap ' +
-      'points and finish bonus in separate columns. The highscore list sorts by points ' +
-      'first, then by place, then by earlier entry.');
     const btns = el('div', 'btn-row');
     panel.appendChild(btns);
     button(btns, 'Back', () => this.cb.onBack());

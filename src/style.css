@@ -455,3 +455,14 @@ th {
   padding: 0.4rem 0.9rem;
   font-size: 0.8rem;
 }
+
+/* About page: the creator credit links out to GitHub. */
+.panel a {
+  color: #ffd23f;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.panel a:hover {
+  color: #ffe08a;
+}
