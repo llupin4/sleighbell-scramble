@@ -25,4 +25,4 @@
 - [x] **Dinner Bell** — Ring once to send a short-range pulse around the sled. Nearby rivals get one outward nudge and keep steering. Show an expanding ring that matches the actual reach. Test ringing alongside a rival at the pond bend, just outside bell range, and beside a snowbank.
 
 - [x] **Wire all four into the race** — Add them to the present pool alongside Snow Puff and Bell Shield. Give each a distinct HUD icon and short audio cue. Bots should fire the Sling with a rival ahead, drop cookies with someone behind, use Holly Runners for a snowy line, and ring the bell alongside another sled.
-- [ ] **Verify shield interactions and couch play** — Bell Shield should absorb one snowball, cookie, or bell pulse and then clear. Test each item through normal controls in split-screen so both players can tell who used it, who got hit, and when they regain full grip.
+- [x] **Verify shield interactions and couch play** — Bell Shield should absorb one snowball, cookie, or bell pulse and then clear. Test each item through normal controls in split-screen so both players can tell who used it, who got hit, and when they regain full grip.
