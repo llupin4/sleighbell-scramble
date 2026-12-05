@@ -51,6 +51,29 @@ export function splitRects(w: number, h: number, n: number): Array<{ x: number; 
 
 const SPLIT_GAP = 2;
 
+/**
+ * Free a built course before it is swapped out: geometries, materials and the
+ * canvas textures on them. Three does not do this for you on remove(), and a
+ * session changes course between races.
+ */
+function disposeSubtree(root: THREE.Object3D): void {
+  root.traverse((o) => {
+    const holder = o as unknown as {
+      geometry?: THREE.BufferGeometry;
+      material?: THREE.Material | THREE.Material[];
+    };
+    holder.geometry?.dispose();
+    const mat = holder.material;
+    if (Array.isArray(mat)) mat.forEach(disposeMaterial);
+    else if (mat) disposeMaterial(mat);
+  });
+}
+
+function disposeMaterial(m: THREE.Material): void {
+  (m as THREE.MeshBasicMaterial).map?.dispose();
+  m.dispose();
+}
+
 interface View {
   cam: THREE.PerspectiveCamera;
   chase: ChaseCam;
@@ -87,6 +110,8 @@ export class Renderer {
   private dynamicKinds: ('candy' | 'present')[] = [];
   /** Attract mode: bots-only race behind the menus, no HUD. */
   private attract = false;
+  /** Last conditions applied, so a course swap can put them back on. */
+  private cond: { time: TimeOfDay; weather: Weather } = { time: 'night', weather: 'clear' };
   private attractFocus = 0;
   private attractUntil = 0;
   private sprites: RacerSprites;
@@ -146,6 +171,22 @@ export class Renderer {
     // Default look: the night pond. Game.startRace applies the player's pick.
     this.applyConditions('night', 'clear');
     this.resize();
+  }
+
+  /**
+   * Draw a different course. The menu changes course before a race, and the
+   * scene keeps one WebGL context for the whole session, so the course group
+   * is swapped rather than the renderer rebuilt.
+   */
+  setTrack(track: Track): void {
+    if (track === this.track) return;
+    this.track = track;
+    this.scene.remove(this.course.group);
+    disposeSubtree(this.course.group);
+    this.course = buildCourse(track);
+    this.scene.add(this.course.group);
+    // Fresh meshes arrive unlit and untinted: re-apply the standing look.
+    this.applyConditions(this.cond.time, this.cond.weather);
   }
 
   resize(): void {
@@ -317,6 +358,7 @@ export class Renderer {
    * comes from the time preset, fog reach and snow from the weather preset.
    */
   applyConditions(time: TimeOfDay, weather: Weather): void {
+    this.cond = { time, weather };
     const t = TIME_PRESETS[time];
     const w = WEATHER_PRESETS[weather];
     (this.scene.background as THREE.Color).set(t.bg);

@@ -3,8 +3,8 @@
 
 import './style.css';
 import { Sim, NO_INPUT, type RacerConfig, type StepInput } from './game/sim';
-import { Track } from './game/track';
-import { SIM, SLED, BOOST, RACE } from './game/constants';
+import { Track, TRACKS, trackById } from './game/track';
+import { SIM, SLED, BOOST } from './game/constants';
 import { InputManager } from './input';
 import { AudioBus } from './audio';
 import { Renderer } from './render/renderer';
@@ -13,14 +13,18 @@ import { dealCards, raceLineup, type Character } from './game/roster';
 import { TIMES, WEATHERS, type TimeOfDay, type Weather } from './render/three/conditions';
 import { newRaceId, saveScore, browserStore } from './game/scores';
 
-const track = new Track();
 const screenEl = document.getElementById('screen') as HTMLElement;
 const uiRoot = document.getElementById('ui') as HTMLElement;
 const toastEl = document.getElementById('toast') as HTMLElement;
 
 class Game {
   private mode: 'solo' | 'coop' = 'solo';
-  /** Clocktower Common conditions; the night pond is the default look. */
+  /**
+   * The course being raced and shown behind the menus. Public because capture
+   * scripts read it back off window.__sleighbell.
+   */
+  track: Track = new Track();
+  /** Conditions for the race; the night pond is the default look. */
   private timeOfDay: TimeOfDay = 'night';
   private weather: Weather = 'clear';
   private screen: Screen = 'title';
@@ -32,8 +36,8 @@ class Game {
   /** The chosen lineup, kept stable for Race Again. */
   private lineup: RacerConfig[] = [];
   private raceId = '';
-  /** Laps per race, picked on the conditions screen; default RACE.laps. */
-  private raceLaps: number = RACE.laps;
+  /** Laps per race, picked on the conditions screen; the course's own default. */
+  private raceLaps: number = this.track.def.laps.def;
 
   private deal: Character[] = [];
   private dealPhase: 'p1' | 'p2' = 'p1';
@@ -44,8 +48,11 @@ class Game {
   private sinceBell: number | null = null;
   private resultsShown = false;
 
-  /** Exposed for capture scripts that drive the sim from the page. */
-  readonly track: typeof track = track;
+  /** Course ids on offer, for capture scripts that pick one. */
+  get courses(): string[] {
+    return TRACKS.map((t) => t.id);
+  }
+
   private input = new InputManager();
   private audio = new AudioBus();
   private renderer: Renderer;
@@ -55,7 +62,7 @@ class Game {
 
   constructor() {
     try {
-      this.renderer = new Renderer(screenEl, track);
+      this.renderer = new Renderer(screenEl, this.track);
     } catch (err) {
       // No WebGL (old GPU blocklist, disabled acceleration): say so plainly
       // instead of leaving a dead black rectangle where the race should be.
@@ -72,6 +79,10 @@ class Game {
       onMode: (m) => {
         this.mode = m;
         this.ui.setSolo(m === 'solo');
+        this.open('course');
+      },
+      onCourse: (id) => {
+        this.setCourse(id);
         this.open('conditions');
       },
       onConditions: (time, weather, laps) => {
@@ -130,7 +141,7 @@ class Game {
   /** Menus carry the slow somber holiday loop; races carry the bright one.
    *  Only starts: the race and results paths stop or switch the loop. */
   private applyScreenMusic(): void {
-    const menus: Screen[] = ['title', 'mode', 'conditions', 'deal', 'controls', 'scores', 'about'];
+    const menus: Screen[] = ['title', 'mode', 'course', 'conditions', 'deal', 'controls', 'scores', 'about'];
     if (menus.includes(this.screen)) this.audio.startMenuMusic();
   }
 
@@ -157,6 +168,19 @@ class Game {
     this.screen = 'title';
     this.ui.show('title');
     this.applyScreenMusic();
+  }
+
+  /**
+   * Take a course from the catalogue: the scene swaps its course meshes, the
+   * menu background starts racing it, and the race length falls back to the
+   * course's own default. The Ui owns the pick; this keeps the game in step.
+   */
+  private setCourse(id: string): void {
+    const def = trackById(id) ?? TRACKS[0];
+    this.track = new Track(def);
+    this.raceLaps = def.laps.def;
+    this.renderer?.setTrack(this.track);
+    this.startAttract();
   }
 
   private startDeal(): void {
@@ -190,7 +214,7 @@ class Game {
    */
   private startAttract(): void {
     // No picked riders: six AI sleds for the menu background.
-    this.attractSim = new Sim(track, raceLineup([], false));
+    this.attractSim = new Sim(this.track, raceLineup([], false));
     const time = TIMES[Math.floor(Math.random() * TIMES.length)];
     const weather = WEATHERS[Math.floor(Math.random() * WEATHERS.length)];
     this.renderer?.applyConditions(time, weather);
@@ -202,7 +226,7 @@ class Game {
     this.attractSim = null;
     this.renderer?.setAttract(false);
     this.raceId = newRaceId();
-    this.sim = new Sim(track, this.lineup, Math.random, this.raceLaps);
+    this.sim = new Sim(this.track, this.lineup, Math.random, this.raceLaps);
     this.renderer?.applyConditions(this.timeOfDay, this.weather);
     this.ui.hideFinished();
     this.paused = false;
@@ -401,6 +425,7 @@ class Game {
         mode: sim.mode,
         laps: res.laps,
         place: res.place,
+        track: this.track.def.id,
       });
       if (!ok) {
         // Saving failed: keep the score in memory for this session and tell

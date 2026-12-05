@@ -17,6 +17,12 @@ export interface ScoreRecord {
   mode: 'solo' | 'coop';
   laps: number;
   place: number;
+  /**
+   * Course id from the TRACKS catalogue. Optional because records written
+   * before courses existed name no course; the Highscores table shows those
+   * as the first course, which was the only one.
+   */
+  track?: string;
 }
 
 /** Minimal persistence surface so tests can inject an in-memory store. */
@@ -44,7 +50,9 @@ function isValid(r: unknown): r is ScoreRecord {
     (x.slot === 0 || x.slot === 1) &&
     (x.mode === 'solo' || x.mode === 'coop') &&
     typeof x.laps === 'number' &&
-    typeof x.place === 'number'
+    typeof x.place === 'number' &&
+    // An unknown course id is still a readable record: the name falls back.
+    (x.track === undefined || typeof x.track === 'string')
   );
 }
 

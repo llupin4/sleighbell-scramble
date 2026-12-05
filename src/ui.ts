@@ -4,18 +4,29 @@
 import { characterById, type Character } from './game/roster';
 import type { RaceResult } from './game/sim';
 import { loadScores, browserStore, sortScores, type ScoreRecord } from './game/scores';
-import { SCORE, RACE } from './game/constants';
+import { SCORE } from './game/constants';
+import { TRACKS, Track, trackById, type TrackDef } from './game/track';
+import { drawCourseThumb, landmarkNames, lapSeconds, reliefWord } from './render/courseart';
 import { drawPortrait } from './render/renderer';
 import { CREATOR } from './config';
 import { TIMES, WEATHERS, type TimeOfDay, type Weather } from './render/three/conditions';
 
 export type Screen =
-  | 'title' | 'mode' | 'conditions' | 'deal' | 'controls'
+  | 'title' | 'mode' | 'course' | 'conditions' | 'deal' | 'controls'
   | 'results' | 'scores' | 'about' | 'paused' | 'none';
+
+/** Card art is 11rem by 7.25rem on screen (see style.css) at 1rem = 16px. */
+const CARD_W = 176;
+const CARD_H = 116;
+/** Backing store multiplier: the silhouette's thin lines stay crisp when the
+ *  cabinet scales past the 960x540 design size. */
+const CARD_SS = 2;
 
 export interface UiCallbacks {
   onNewGame(): void;
   onMode(mode: 'solo' | 'coop'): void;
+  /** A course card was taken: the game swaps its course and moves on. */
+  onCourse(id: string): void;
   onConditions(time: TimeOfDay, weather: Weather, laps: number): void;
   onDealPick(id: string): void;
   onStart(): void;
@@ -35,8 +46,11 @@ export class Ui {
   private selWeather: Weather = 'clear';
   /** Off by default: the pond picks light and weather unless customised. */
   private customize = false;
+  /** Course pick. Each TrackDef carries its own race lengths, so a longer
+   *  course can offer fewer of them. */
+  private selCourse: TrackDef = TRACKS[0];
   /** Race length pick; laps, not minutes, decide the race. */
-  private selLaps: number = RACE.laps;
+  private selLaps: number = TRACKS[0].laps.def;
   private finishedEl: HTMLElement | null = null;
   /** One half of the finished overlay per player slot, so split screen
    *  shows each player's callout over their own view. */
@@ -100,6 +114,7 @@ export class Ui {
     switch (screen) {
       case 'title': this.title(panel); break;
       case 'mode': this.mode(panel); break;
+      case 'course': this.course(panel); break;
       case 'conditions': this.conditions(panel); break;
       case 'controls': this.controls(panel); break;
       case 'scores': this.scores(panel); break;
@@ -196,18 +211,72 @@ export class Ui {
     button(btns, 'Back', () => this.cb.onBack());
   }
 
-  /** Time of day and weather for Clocktower Common; optional custom pick. */
+  /**
+   * Course pick: one card per course in the catalogue. The card art comes from
+   * the same centreline samples the race drives, so a card cannot promise a
+   * corner the course does not have.
+   */
+  private course(panel: HTMLElement): void {
+    panel.classList.add('wide');
+    txt(panel, 'h1', null, 'CHOOSE YOUR COURSE');
+    const row = el('div', 'cards courses');
+    panel.appendChild(row);
+    for (const def of TRACKS) row.appendChild(this.courseCard(def));
+    const btns = el('div', 'btn-row');
+    panel.appendChild(btns);
+    button(btns, 'Back', () => this.cb.onBack());
+  }
+
+  private courseCard(def: TrackDef): HTMLElement {
+    const track = new Track(def);
+    const card = el('button', `card course-card${def.id === this.selCourse.id ? ' sel' : ''}`);
+    const art = document.createElement('canvas');
+    art.width = CARD_W * CARD_SS;
+    art.height = CARD_H * CARD_SS;
+    art.className = 'course-art';
+    card.appendChild(art);
+    txt(card, 'span', 'card-name course-name', def.name);
+    txt(card, 'span', 'course-blurb', def.blurb);
+    const tags = el('span', 'course-tags');
+    card.appendChild(tags);
+    // Every figure on the card is derived: length from the samples, the lap
+    // estimate from the sled's ceiling, the landmarks and relief from the def.
+    for (const tag of [
+      `${Math.round(lapSeconds(track))} sec lap`,
+      `${def.laps.options.join(' / ')} laps`,
+      landmarkNames(track).join(' · ') || 'Open snow',
+      reliefWord(track),
+    ]) {
+      const t = el('i');
+      t.textContent = tag;
+      tags.appendChild(t);
+    }
+    card.addEventListener('click', () => {
+      this.selCourse = def;
+      // A course may offer fewer lengths: keep the pick when it still fits.
+      if (!def.laps.options.includes(this.selLaps)) this.selLaps = def.laps.def;
+      this.cb.onCourse(def.id);
+    });
+    const ctx = art.getContext('2d') as CanvasRenderingContext2D;
+    ctx.scale(CARD_SS, CARD_SS);
+    drawCourseThumb(ctx, track, CARD_W, CARD_H);
+    return card;
+  }
+
+  /** Time of day and weather for the chosen course; optional custom pick. */
   private conditions(panel: HTMLElement): void {
     // Tight rhythm: race length plus the customize columns must fit 960x540.
     panel.classList.add('tight');
     txt(panel, 'h1', null, 'CONDITIONS');
+    txt(panel, 'p', 'hint', `Course: ${this.selCourse.name}.`);
 
     // Race length is always configurable; light and weather are not. A
     // compact row keeps the dialog from scrolling at the 960x540 design size.
+    // The lengths belong to the course: a longer one races fewer of them.
     txt(panel, 'h2', null, 'RACE LENGTH');
     const lapRow = el('div', 'btn-row inline');
     panel.appendChild(lapRow);
-    for (const laps of RACE.lapOptions) {
+    for (const laps of this.selCourse.laps.options) {
       button(
         lapRow,
         `${laps} laps`,
@@ -360,6 +429,9 @@ export class Ui {
   }
 
   private scores(panel: HTMLElement): void {
+    // Eight columns of record: wide enough that the table never scrolls
+    // sideways, which the plain panel width would cause.
+    panel.classList.add('wide');
     txt(panel, 'h1', null, 'HIGHSCORES');
     const records: ScoreRecord[] = sortScores(loadScores(browserStore()));
     if (records.length === 0) {
@@ -370,7 +442,9 @@ export class Ui {
       const table = el('table', 'scores');
       wrap.appendChild(table);
       const head = table.createTHead().insertRow();
-      for (const t of ['Points', 'Racer', 'Slot', 'Mode', 'Laps', 'Place', 'Date']) th(head, t);
+      for (const t of ['Points', 'Racer', 'Slot', 'Mode', 'Course', 'Laps', 'Place', 'Date']) {
+        th(head, t);
+      }
       const body = table.createTBody();
       for (const r of records) {
         const row = body.insertRow();
@@ -378,9 +452,16 @@ export class Ui {
         td(row, characterById(r.character).name);
         td(row, `P${r.slot + 1}`);
         td(row, r.mode === 'coop' ? 'Two Players' : 'Solo');
+        // Records written before courses existed name no course, and the only
+        // course then was the first in the catalogue.
+        td(row, trackById(r.track ?? '')?.name ?? TRACKS[0].name);
         td(row, String(r.laps));
         td(row, ordinal(r.place));
-        td(row, new Date(r.date).toLocaleString());
+        // Short date: eight columns have to fit 960x540, and seconds were
+        // never worth a column's width.
+        td(row, new Date(r.date).toLocaleString([], {
+          year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
+        }));
       }
     }
     const btns = el('div', 'btn-row');

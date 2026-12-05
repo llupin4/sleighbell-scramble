@@ -87,6 +87,25 @@ describe('score records', () => {
     expect(loadScores(mixedStore).length).toBe(1);
   });
 
+  it('names the course, and reads a record from before courses existed', () => {
+    const store = memStore();
+    expect(saveScore(store, rec({ track: 'clocktower-common' }))).toBe(true);
+    expect(loadScores(store)[0].track).toBe('clocktower-common');
+
+    // A record written before the catalogue had no course field: it still
+    // loads, and the table shows it as the first course.
+    const legacy = { ...rec({ id: 'old:0', raceId: 'old' }) } as Partial<ScoreRecord>;
+    delete legacy.track;
+    const legacyStore = memStore({ [STORAGE_KEY]: JSON.stringify([legacy]) });
+    const all = loadScores(legacyStore);
+    expect(all.length).toBe(1);
+    expect(all[0].track).toBeUndefined();
+
+    // A non-string course field is corrupt, like any other bad field.
+    const bad = memStore({ [STORAGE_KEY]: JSON.stringify([{ ...rec(), track: 7 }]) });
+    expect(loadScores(bad).length).toBe(0);
+  });
+
   it('reports save failure without throwing', () => {
     const hostile: KeyValueStore = {
       getItem: () => null,
