@@ -33,6 +33,20 @@ only because the batches are tiny. Wall-clock session time (~47 min for the
 whole game) includes tool execution and test runs, so it is not a generation
 throughput figure.
 
+### Model performance (operator-run measurement, flicker-fix session)
+
+Provided by the operator from the llama-server side; the coding session has
+no access to the server log, so these cells are filled from outside data.
+
+| Metric | Measured in this run |
+| --- | ---: |
+| Timed requests | 195 |
+| Total generated tokens | 179,620 |
+| Overall decode speed | 129.6 tok/s |
+| Decode speed on the 101 requests ending above 65,536 context | 126.0 tok/s |
+| Median prompt-processing time per request | 0.23 s |
+| MTP draft tokens accepted | 58.6% |
+
 ## Run it
 
 ```sh
@@ -191,11 +205,9 @@ camera, road rings and track-anchored sprites to them; the sim keeps the
 quantised `project()` for lap/gate logic. After the fix the frame-diff probes
 show a flat ~1.7–2 % baseline with no periodic spikes, and a regression test
 (`tests/chase.test.ts`) asserts no stalled or lurching camera step.
-- **llama-server timing table** (median/peak decode, prefill rates, cache
-  hits): the session has no access to the server log; cells stay open for the
-  operator. Harness facts available from the environment: Pi on
-  `llama-server`, `unsloth/Qwen4-35B-A3B-GGUF` UD-Q4_K_XL two-shard, session
-  started 2026-12-04T22:29:22Z.
+- **llama-server timing table**: resolved — the operator supplied the
+  server-side measurement (see "Model performance (operator-run measurement)"
+  above); the session itself still has no access to the server log.
 
 ## Human follow-ups
 
