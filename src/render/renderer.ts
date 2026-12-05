@@ -16,7 +16,7 @@ import { interpRacer } from './three/racers3d';
 import { characterById } from '../game/roster';
 import { drawSledSprite, PALETTE } from './scene';
 import { drawHudBar, drawCountdown, drawBellBanner, drawItemToast, hudScale } from './hud';
-import { drawMinimap } from './minimap';
+import { drawMinimap, MAP_W, MAP_H } from './minimap';
 import { buildCourse, buildSky, buildLights, yawToCamera, makePickupMesh, type CourseRefs } from './three/course';
 import {
   TIME_PRESETS, WEATHER_PRESETS, Snowfall, type TimeOfDay, type Weather,
@@ -436,9 +436,18 @@ export class Renderer {
       const r = rects[i];
       if (!r) return;
       drawHudBar(ctx, sim, focus, r.x, r.y, r.w, r.h, state.now);
-      // Course map top left, on the same viewport scale as the rest of the HUD.
+      // Course map bottom right, on the same viewport scale as the rest of
+      // the HUD, clear of the held item and the peppermint meter.
       const hs = hudScale(r.w, r.h);
-      drawMinimap(ctx, sim, this.track, focus, r.x + 8 * hs, r.y + 8 * hs, hs);
+      drawMinimap(
+        ctx,
+        sim,
+        this.track,
+        focus,
+        r.x + r.w - MAP_W * hs - 8 * hs,
+        r.y + r.h - MAP_H * hs - 8 * hs,
+        hs,
+      );
       // A toast when the held item changes, so the key and the effect are
       // learned at pickup time, not only from the controls screen.
       const slot = focus.slot;

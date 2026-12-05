@@ -152,7 +152,7 @@ function drawItemIcon(ctx: CanvasRenderingContext2D, cx: number, cy: number, ite
 /**
  * One player's HUD inside viewport rect (x, y, w, h): a place-and-clock
  * banner top middle, the racer's card top right, the held item bottom left
- * and three peppermint boost icons bottom right. Themed rounded panels in
+ * and three peppermint boost icons bottom middle. Themed rounded panels in
  * the bundled fun font instead of the old programmer-art top bar.
  */
 export function drawHudBar(
@@ -236,14 +236,14 @@ export function drawHudBar(
   ctx.globalAlpha = 1;
   drawKeyCap(ctx, ix + iw - capWidth(itemKey, s) - 6 * s, iy + ih / 2 + 3 * s, itemKey, focus.item !== null, s);
 
-  // Bottom right: three peppermints toward the boost, flashing when ready.
+  // Bottom middle: three peppermints toward the boost, flashing when ready.
   const boostKey = focus.slot === 0 ? 'W' : '↑';
   const ready = focus.candy >= CANDY.cost;
   const icon = 20 * s;
   const gap = 4 * s;
   const capW = capWidth(boostKey, s);
   const clusterW = 3 * icon + 2 * gap + 6 * s + capW;
-  const bxr = x + w - clusterW - 8 * s;
+  const bxr = x + w / 2 - clusterW / 2;
   const byr = y + h - ih - 8 * s;
   if (ready) {
     // Gentle flash so an affordable boost never waits to be noticed.

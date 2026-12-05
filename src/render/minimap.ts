@@ -9,8 +9,8 @@ import type { Sim, Racer } from '../game/sim';
 import { PALETTE } from './scene';
 import { drawPanel, P_COLORS } from './hud';
 
-const MAP_W = 150;
-const MAP_H = 100;
+export const MAP_W = 150;
+export const MAP_H = 100;
 
 function edgePath(ctx: CanvasRenderingContext2D, track: Track, side: 1 | -1): void {
   edgeContour(ctx, track, HALF_W, side);
