@@ -111,6 +111,36 @@ export const SHIELD = {
   duration: 5,
 };
 
+/** Snowball Sling: lobbed straight ahead, it bounces once and then bursts on
+ *  contact with a rival or on its next landing. A hit briefly slows the rival
+ *  and kicks their sled sideways while they keep steering; a shield absorbs
+ *  the shot. The renderer draws a ground shadow so the bounce reads. */
+export const SLING = {
+  /** Muzzle speed along the thrower's heading. */
+  speed: 110,
+  /** Height the lob leaves the hand and its upward velocity. */
+  startZ: 6,
+  launchUp: 30,
+  /** Gravity pulling the lob back down, px/s^2. */
+  gravity: 110,
+  /** Upward velocity kept after the one allowed bounce. */
+  bounceKeep: 0.55,
+  /** Landings allowed; the landing after that bursts the snowball. */
+  bounces: 1,
+  /** Contact only counts while the snowball is this low. */
+  hitZ: 14,
+  /** Hit radius against a sled centre. */
+  radius: 8,
+  /** Lifetime cap before the snowball melts into the snow. */
+  life: 3,
+  /** Speed loss factor while slowed by a hit. */
+  slowMult: 0.55,
+  /** Slowness duration. */
+  slowTime: 1.2,
+  /** Sideways kick applied to the hit sled, px/s. */
+  kick: 60,
+};
+
 export const BOT = {
   /** Per-bot top speed variation. */
   speedSpread: 0.07,

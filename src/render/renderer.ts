@@ -21,7 +21,7 @@ import { buildCourse, buildSky, buildLights, yawToCamera, makePickupMesh, type C
 import {
   TIME_PRESETS, WEATHER_PRESETS, Snowfall, type TimeOfDay, type Weather,
 } from './three/conditions';
-import { RacerSprites, PuffClouds } from './three/racers3d';
+import { RacerSprites, PuffClouds, SlingBalls } from './three/racers3d';
 import { makeCharacterSprites, type FrameName } from './three/spriteart';
 import { CharacterArt, DRAWN_ART_CHARACTERS } from './three/character-art';
 import { chasePose, CAM3D } from './three/camera3d';
@@ -81,6 +81,7 @@ export class Renderer {
   private attractUntil = 0;
   private sprites: RacerSprites;
   private puffs: PuffClouds;
+  private slingBalls: SlingBalls;
   private views: View[] = [];
   private viewCount = -1;
   private lastSim: Sim | null = null;
@@ -119,6 +120,7 @@ export class Renderer {
     // roam, the renderer only draws them.
     this.sprites = new RacerSprites(this.scene);
     this.puffs = new PuffClouds(this.scene);
+    this.slingBalls = new SlingBalls(this.scene);
     for (const id of DRAWN_ART_CHARACTERS) {
       const art = new CharacterArt(id);
       art.onReady = () => {
@@ -405,6 +407,7 @@ export class Renderer {
     });
     this.sprites.update(sim, alpha, now);
     this.puffs.update(sim);
+    this.slingBalls.update(sim);
   }
 
   private drawHud(sim: Sim, humans: Racer[], state: DrawState): void {
@@ -428,7 +431,8 @@ export class Renderer {
       if (prev !== nowItem) {
         if (nowItem) {
           const key = slot === 0 ? 'SHIFT' : 'ENTER';
-          const verb = nowItem === 'puff' ? 'TO THROW' : 'TO BLOCK A PUFF';
+          const verb =
+            nowItem === 'puff' ? 'TO THROW' : nowItem === 'sling' ? 'TO LOB' : 'TO BLOCK A PUFF';
           this.itemFlash[slot] = { text: `${nowItem.toUpperCase()}! ${key} ${verb}`, until: state.now + 2.6 };
         }
         this.lastItem[slot] = nowItem;

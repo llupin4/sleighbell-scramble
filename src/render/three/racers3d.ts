@@ -339,3 +339,51 @@ export class PuffClouds {
     });
   }
 }
+
+/** Snowball shots: a small icy ball arcing under gravity with a ground shadow
+ *  pinned beneath it, so the bounce reads against the snow. */
+export class SlingBalls {
+  private pool: THREE.Group[] = [];
+
+  constructor(scene: THREE.Scene) {
+    for (let i = 0; i < 6; i++) {
+      const g = new THREE.Group();
+      const ball = new THREE.Mesh(
+        new THREE.SphereGeometry(ws(2.6), 10, 8),
+        new THREE.MeshBasicMaterial({ color: 0xeef4ff }),
+      );
+      const shadow = new THREE.Mesh(
+        new THREE.CircleGeometry(ws(3), 12),
+        new THREE.MeshBasicMaterial({
+          color: 0x1b2340,
+          transparent: true,
+          opacity: 0.55,
+          depthWrite: false,
+        }),
+      );
+      shadow.rotation.x = -Math.PI / 2;
+      // Above the road ribbon (ws 0.3) and pond ice so the shadow never hides.
+      shadow.position.y = ws(0.4);
+      g.add(ball, shadow);
+      g.visible = false;
+      this.pool.push(g);
+      scene.add(g);
+    }
+  }
+
+  update(sim: Sim): void {
+    this.pool.forEach((g, i) => {
+      const s = sim.slings[i];
+      if (!s) {
+        g.visible = false;
+        return;
+      }
+      g.visible = true;
+      g.position.set(wx(s.x), 0, wz(s.y));
+      // +ws(2.9) rests the ball on the road ribbon when z is 0.
+      g.children[0].position.y = ws(s.z) + ws(2.9);
+      // The shadow shrinks as the lob climbs so height reads at a glance.
+      g.children[1].scale.setScalar(Math.max(0.5, 1 / (1 + s.z * 0.05)));
+    });
+  }
+}

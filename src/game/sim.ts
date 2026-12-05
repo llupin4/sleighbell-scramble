@@ -4,12 +4,12 @@
 
 import { Track, segmentsCross, HALF_W, BANK } from './track';
 import {
-  SIM, RACE, SLED, BOOST, CANDY, PRESENT, PUFF, SHIELD, BOT, SCORE, COLLIDE,
-  DYNAMIC,
+  SIM, RACE, SLED, BOOST, CANDY, PRESENT, PUFF, SHIELD, SLING, BOT, SCORE,
+  COLLIDE, DYNAMIC,
 } from './constants';
 
 export type Phase = 'countdown' | 'racing' | 'finished';
-export type ItemKind = 'puff' | 'shield';
+export type ItemKind = 'puff' | 'shield' | 'sling';
 export type Mode = 'solo' | 'coop';
 
 export interface RacerConfig {
@@ -70,6 +70,8 @@ export interface Racer {
 
   boostUntil: number;
   slowUntil: number;
+  /** Speed loss factor that slowUntil was set with (puff or snowball). */
+  slowFactor: number;
   shieldUntil: number;
   stuckTime: number;
 
@@ -89,6 +91,21 @@ export interface Puff {
   y: number;
   owner: number;
   bornAt: number;
+}
+
+/** A Snowball Sling shot: ground position plus a lob height, one bounce, then
+ *  it bursts on a rival or on the next landing. */
+export interface Sling {
+  x: number;
+  y: number;
+  /** Height above the snow; the renderer draws the shadow at x/y. */
+  z: number;
+  vz: number;
+  heading: number;
+  owner: number;
+  bornAt: number;
+  /** Landings so far; the one after SLING.bounces bursts it. */
+  bounces: number;
 }
 
 export interface SpotState {
@@ -111,6 +128,9 @@ export type SimEvent =
   | { type: 'puffDrop'; racer: number }
   | { type: 'shieldUp'; racer: number }
   | { type: 'puffHit'; racer: number; blocked: boolean }
+  | { type: 'slingFire'; racer: number }
+  | { type: 'slingHit'; racer: number; blocked: boolean }
+  | { type: 'slingBurst'; racer: number }
   | { type: 'bump'; a: number; b: number; force: number }
   | { type: 'lap'; racer: number; laps: number }
   | { type: 'recover'; racer: number }
@@ -137,6 +157,7 @@ export class Sim {
   readonly mode: Mode;
   racers: Racer[] = [];
   puffs: Puff[] = [];
+  slings: Sling[] = [];
   spots: SpotState[] = [];
   events: SimEvent[] = [];
   phase: Phase = 'countdown';
@@ -235,6 +256,7 @@ export class Sim {
         finishPlace: 0,
         boostUntil: -1,
         slowUntil: -1,
+        slowFactor: 1,
         shieldUntil: -1,
         stuckTime: 0,
         laneBase: (this.rng() - 0.5) * 14,
@@ -272,6 +294,7 @@ export class Sim {
     this.resolveCollisions();
     this.stepSpots();
     this.stepPuffs();
+    this.stepSlings();
     this.updateStandings();
 
     // Lap-based race: the bell falls when the last sled takes the line.
@@ -324,7 +347,7 @@ export class Sim {
     if (this.time < r.boostUntil) target *= BOOST.mult;
     if (braking) target *= SLED.brakeSpeedMult;
     if (inSnow) target *= SLED.snowMult;
-    if (this.time < r.slowUntil) target *= PUFF.slowMult;
+    if (this.time < r.slowUntil) target *= r.slowFactor;
 
     // Velocity follows the target along the heading.
     const desX = Math.cos(r.heading) * target;
@@ -507,11 +530,67 @@ export class Sim {
         bornAt: this.time,
       });
       this.events.push({ type: 'puffDrop', racer: r.id });
+    } else if (r.item === 'sling') {
+      // Muzzle just ahead of the sled so the lob never hits its owner.
+      this.slings.push({
+        x: r.x + Math.cos(r.heading) * 14,
+        y: r.y + Math.sin(r.heading) * 14,
+        z: SLING.startZ,
+        vz: SLING.launchUp,
+        heading: r.heading,
+        owner: r.id,
+        bornAt: this.time,
+        bounces: 0,
+      });
+      this.events.push({ type: 'slingFire', racer: r.id });
     } else {
       r.shieldUntil = this.time + SHIELD.duration;
       this.events.push({ type: 'shieldUp', racer: r.id });
     }
     r.item = null;
+  }
+
+  /** The lob flies straight at SLING.speed while its height arcs under
+   *  gravity. It bounces once; the landing after that bursts it, as does any
+   *  rival touched while the snowball is low. A shield absorbs the shot. */
+  private stepSlings(): void {
+    this.slings = this.slings.filter((s) => {
+      if (this.time - s.bornAt > SLING.life) return false;
+      s.x += Math.cos(s.heading) * SLING.speed * SIM.dt;
+      s.y += Math.sin(s.heading) * SLING.speed * SIM.dt;
+      s.z += s.vz * SIM.dt;
+      s.vz -= SLING.gravity * SIM.dt;
+      if (s.z <= 0) {
+        s.bounces += 1;
+        if (s.bounces > SLING.bounces) {
+          this.events.push({ type: 'slingBurst', racer: s.owner });
+          return false;
+        }
+        s.z = 0;
+        s.vz = SLING.launchUp * SLING.bounceKeep;
+      }
+      if (s.z <= SLING.hitZ) {
+        for (const r of this.racers) {
+          if (r.id === s.owner) continue;
+          if (Math.hypot(r.x - s.x, r.y - s.y) > SLING.radius + COLLIDE.radius) continue;
+          if (this.time < r.shieldUntil) {
+            r.shieldUntil = 0;
+            this.events.push({ type: 'slingHit', racer: r.id, blocked: true });
+            return false; // the shield eats the snowball
+          }
+          // Brief slow and a sideways kick; the rival keeps steering.
+          r.slowUntil = this.time + SLING.slowTime;
+          r.slowFactor = SLING.slowMult;
+          const side = Math.sin(r.heading - s.heading) >= 0 ? 1 : -1;
+          const kick = r.heading + (side * Math.PI) / 2;
+          r.vx += Math.cos(kick) * SLING.kick;
+          r.vy += Math.sin(kick) * SLING.kick;
+          this.events.push({ type: 'slingHit', racer: r.id, blocked: false });
+          return false; // bursts on contact
+        }
+      }
+      return true;
+    });
   }
 
   /** Random respawn spread so pickups never return in lockstep. */
@@ -542,6 +621,7 @@ export class Sim {
           this.events.push({ type: 'puffHit', racer: r.id, blocked: true });
         } else {
           r.slowUntil = this.time + PUFF.slowTime;
+          r.slowFactor = PUFF.slowMult;
           this.events.push({ type: 'puffHit', racer: r.id, blocked: false });
         }
         return false; // consumed
