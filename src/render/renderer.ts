@@ -62,6 +62,7 @@ const ITEM_VERBS: Record<ItemKind, string> = {
   puff: 'TO THROW',
   sling: 'TO LOB',
   cookie: 'TO DROP',
+  holly: 'TO RUN ON SNOW',
   shield: 'TO BLOCK A PUFF',
 };
 

@@ -124,6 +124,14 @@ export class AudioBus {
     this.tone(990, 0.2, 'sine', 0.25, 0.1);
   }
 
+  /** The short jingle that marks Holly Runners letting go of the snow. */
+  hollyJingle(): void {
+    this.tone(659.25, 0.12, 'triangle', 0.12);
+    this.tone(783.99, 0.12, 'triangle', 0.12, 0.1);
+    this.tone(1046.5, 0.22, 'triangle', 0.14, 0.2);
+    this.noiseBurst(0.18, 0.05, 'highpass', 6000, 9000, 0.2, 2);
+  }
+
   puffHit(blocked: boolean): void {
     if (blocked) {
       this.tone(520, 0.15, 'square', 0.2);

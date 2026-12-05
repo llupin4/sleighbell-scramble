@@ -106,6 +106,7 @@ class RacerSprite {
   private shield: THREE.Mesh;
   private glow: THREE.Mesh;
   private haze: THREE.Mesh;
+  private holly: THREE.Group;
   private marker?: THREE.Mesh; // human chevron marker
   private materials: Record<FrameName, THREE.Material> & { rear34?: THREE.Material };
   private customRear = false;
@@ -168,6 +169,29 @@ class RacerSprite {
     this.shield.position.y = SLED_H * 0.45;
     this.shield.visible = false;
 
+    // Holly wrapped around the runners: two sprigs with berries, shown while
+    // the effect carries the sled through deep snow.
+    this.holly = new THREE.Group();
+    for (const side of [-1, 1]) {
+      const sprig = new THREE.Group();
+      const leaf = new THREE.Mesh(
+        new THREE.ConeGeometry(SLED_H * 0.13, SLED_H * 0.34, 5),
+        new THREE.MeshBasicMaterial({ color: 0x2f7d32 }),
+      );
+      leaf.rotation.z = Math.PI / 2; // lie along the runner
+      leaf.position.x = side * SLED_H * 0.06;
+      const berry = new THREE.Mesh(
+        new THREE.SphereGeometry(SLED_H * 0.07, 6, 5),
+        new THREE.MeshBasicMaterial({ color: 0xd23b2e }),
+      );
+      berry.position.set(side * SLED_H * 0.18, SLED_H * 0.08, 0);
+      sprig.add(leaf, berry);
+      sprig.position.set(side * SLED_H * 0.28, SLED_H * 0.1, 0);
+      this.holly.add(sprig);
+    }
+    this.holly.visible = false;
+    this.pivot.add(this.holly);
+
     this.group.add(shadow, this.glow, this.haze, this.pivot);
     this.pivot.add(this.shield);
 
@@ -204,6 +228,7 @@ class RacerSprite {
     this.glow.visible = boosting;
     this.haze.visible = slowed;
     this.shield.visible = shielded;
+    this.holly.visible = sim.time < r.hollyUntil;
     if (this.marker) {
       this.marker.position.y = SLED_H * 1.45 + Math.sin(now * 4 + this.racerId) * 0.12;
     }

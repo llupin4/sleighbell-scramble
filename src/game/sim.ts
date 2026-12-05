@@ -4,12 +4,12 @@
 
 import { Track, segmentsCross, HALF_W, BANK } from './track';
 import {
-  SIM, RACE, SLED, BOOST, CANDY, PRESENT, PUFF, SHIELD, SLING, COOKIE, BOT, SCORE,
+  SIM, RACE, SLED, BOOST, CANDY, PRESENT, PUFF, SHIELD, SLING, COOKIE, HOLLY, BOT, SCORE,
   COLLIDE, DYNAMIC,
 } from './constants';
 
 export type Phase = 'countdown' | 'racing' | 'finished';
-export type ItemKind = 'puff' | 'shield' | 'sling' | 'cookie';
+export type ItemKind = 'puff' | 'shield' | 'sling' | 'cookie' | 'holly';
 export type Mode = 'solo' | 'coop';
 
 export interface RacerConfig {
@@ -76,6 +76,10 @@ export interface Racer {
   slideUntil: number;
   /** Which way the slide pushes: +1 right of the heading, -1 left. */
   slideSide: number;
+  /** Race time until which Holly Runners carry the sled through deep snow. */
+  hollyUntil: number;
+  /** Set once the holly jingle has fired for the expired effect. */
+  hollyEnded: boolean;
   shieldUntil: number;
   stuckTime: number;
 
@@ -149,6 +153,8 @@ export type SimEvent =
   | { type: 'slingBurst'; racer: number }
   | { type: 'cookieDrop'; racer: number }
   | { type: 'cookieHit'; racer: number; blocked: boolean }
+  | { type: 'hollyStart'; racer: number }
+  | { type: 'hollyEnd'; racer: number }
   | { type: 'bump'; a: number; b: number; force: number }
   | { type: 'lap'; racer: number; laps: number }
   | { type: 'recover'; racer: number }
@@ -281,6 +287,8 @@ export class Sim {
         slowFactor: 1,
         slideUntil: -1,
         slideSide: 1,
+        hollyUntil: -1,
+        hollyEnded: true,
         shieldUntil: -1,
         stuckTime: 0,
         laneBase: (this.rng() - 0.5) * 14,
@@ -371,7 +379,8 @@ export class Sim {
     let target = SLED.topSpeed * r.speedMult;
     if (this.time < r.boostUntil) target *= BOOST.mult;
     if (braking) target *= SLED.brakeSpeedMult;
-    if (inSnow) target *= SLED.snowMult;
+    // Holly Runners cancel the deep-snow drag; nothing else does.
+    if (inSnow && this.time >= r.hollyUntil) target *= SLED.snowMult;
     if (this.time < r.slowUntil) target *= r.slowFactor;
 
     // Velocity follows the target along the heading.
@@ -385,6 +394,12 @@ export class Sim {
     if (this.time < r.slideUntil) {
       r.vx += -Math.sin(r.heading) * r.slideSide * COOKIE.slideAccel * SIM.dt;
       r.vy += Math.cos(r.heading) * r.slideSide * COOKIE.slideAccel * SIM.dt;
+    }
+
+    // The holly jingle marks the moment the runners let go of the snow.
+    if (!r.hollyEnded && r.hollyUntil > 0 && this.time >= r.hollyUntil) {
+      r.hollyEnded = true;
+      this.events.push({ type: 'hollyEnd', racer: r.id });
     }
 
     // Bank spring: the outer banks guide a wayward sled home.
@@ -591,6 +606,10 @@ export class Sim {
         });
       }
       this.events.push({ type: 'cookieDrop', racer: r.id });
+    } else if (r.item === 'holly') {
+      r.hollyUntil = this.time + HOLLY.duration;
+      r.hollyEnded = false;
+      this.events.push({ type: 'hollyStart', racer: r.id });
     } else {
       r.shieldUntil = this.time + SHIELD.duration;
       this.events.push({ type: 'shieldUp', racer: r.id });

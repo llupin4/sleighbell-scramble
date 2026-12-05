@@ -162,6 +162,13 @@ export const COOKIE = {
   slideAccel: 160,
 };
 
+/** Holly Runners: holly lashed to the runners carries a sled through deep
+ *  snow at normal racing speed. Banks, boundaries and gates still apply. */
+export const HOLLY = {
+  /** Seconds the runners hold. */
+  duration: 3,
+};
+
 export const BOT = {
   /** Per-bot top speed variation. */
   speedSpread: 0.07,

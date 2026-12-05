@@ -340,6 +340,10 @@ class Game {
         case 'puffDrop': this.audio.puffDrop(); break;
         case 'shieldUp': this.audio.shieldUp(); break;
         case 'puffHit': this.audio.puffHit(ev.blocked); break;
+        case 'hollyEnd':
+          // The jingle belongs to the sled whose runners let go.
+          if (sim.racers[ev.racer]?.isHuman) this.audio.hollyJingle();
+          break;
         case 'bump': this.audio.bump(ev.force); break;
         case 'lap': this.audio.lap(); break;
         case 'finished':
