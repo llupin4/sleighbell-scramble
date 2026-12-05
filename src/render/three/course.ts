@@ -204,10 +204,10 @@ export function makePickupMesh(kind: 'candy' | 'present'): THREE.Mesh {
     tex.colorSpace = THREE.SRGBColorSpace;
     mat.map = tex;
   }
-  // Plane size in world units: the peppermint disc kept its old 3.1-unit
-  // footprint; the present keeps the old box footprint.
+  // Plane size in world units, ~20% under the original footprint so the
+  // course reads calmer at speed; both stay easy to spot from the sled.
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
-  mesh.scale.setScalar(ws(kind === 'candy' ? 7 : 9));
+  mesh.scale.setScalar(ws(kind === 'candy' ? 5.6 : 7.2));
   return mesh;
 }
 
