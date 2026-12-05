@@ -129,4 +129,7 @@ export const SCORE = {
   placeBonus: [400, 250, 150, 90, 50, 20],
 };
 
+/** Sleds on the grid: the picked riders plus AI fillers, six in total. */
+export const RACERS_PER_RACE = 6;
+
 export const STORAGE_KEY = 'sleighbell-scramble.scores.v1';

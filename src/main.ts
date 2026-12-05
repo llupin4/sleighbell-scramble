@@ -9,7 +9,7 @@ import { InputManager } from './input';
 import { AudioBus } from './audio';
 import { Renderer } from './render/renderer';
 import { Ui, type Screen } from './ui';
-import { dealCards, shuffle, ROSTER, type Character } from './game/roster';
+import { dealCards, raceLineup, type Character } from './game/roster';
 import { TIMES, WEATHERS, type TimeOfDay, type Weather } from './render/three/conditions';
 import { newRaceId, saveScore, browserStore } from './game/scores';
 
@@ -160,19 +160,8 @@ class Game {
   }
 
   private buildLineup(): void {
-    const configs: RacerConfig[] = [
-      { character: this.picked[0], isHuman: true, slot: 0 },
-    ];
-    if (this.mode === 'coop') {
-      configs.push({ character: this.picked[1], isHuman: true, slot: 1 });
-    }
-    // Remaining grid slots come from the unused roster.
-    const unused = shuffle(
-      ROSTER.filter((c) => !this.picked.includes(c.id)),
-      Math.random,
-    );
-    for (const c of unused) configs.push({ character: c.id, isHuman: false, slot: -1 });
-    this.lineup = configs;
+    // Six sleds on the grid: the picked riders plus AI fillers.
+    this.lineup = raceLineup(this.picked, this.mode === 'coop');
   }
 
   /**
@@ -180,10 +169,8 @@ class Game {
    * the menus with a cinematic chase camera that cuts between sleds.
    */
   private startAttract(): void {
-    const bots = shuffle(ROSTER, Math.random)
-      .slice(0, 6)
-      .map((c) => ({ character: c.id, isHuman: false, slot: -1 }));
-    this.attractSim = new Sim(track, bots);
+    // No picked riders: six AI sleds for the menu background.
+    this.attractSim = new Sim(track, raceLineup([], false));
     const time = TIMES[Math.floor(Math.random() * TIMES.length)];
     const weather = WEATHERS[Math.floor(Math.random() * WEATHERS.length)];
     this.renderer?.applyConditions(time, weather);

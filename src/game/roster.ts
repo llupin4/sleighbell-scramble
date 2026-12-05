@@ -1,6 +1,9 @@
 // The racer roster. Characters handle alike; each is recognizable by
 // silhouette as well as color.
 
+import type { RacerConfig } from './sim';
+import { RACERS_PER_RACE } from './constants';
+
 export interface Character {
   id: string;
   name: string;
@@ -42,4 +45,27 @@ export function shuffle<T>(items: T[], rng: () => number): T[] {
  */
 export function dealCards(rng: () => number = Math.random): Character[] {
   return shuffle(ROSTER, rng).slice(0, 4);
+}
+
+/**
+ * Build the race grid: the picked characters drive (P1, plus P2 in coop) and
+ * unused roster members fill the rest as AI, so the grid is always exactly
+ * RACERS_PER_RACE sleds and one roster member sits out the race.
+ */
+export function raceLineup(
+  picked: string[],
+  coop: boolean,
+  rng: () => number = Math.random,
+): RacerConfig[] {
+  const configs: RacerConfig[] = picked
+    .slice(0, coop ? 2 : 1)
+    .map((character, slot) => ({ character, isHuman: true, slot }));
+  for (const c of shuffle(
+    ROSTER.filter((ch) => !picked.includes(ch.id)),
+    rng,
+  )) {
+    if (configs.length >= RACERS_PER_RACE) break;
+    configs.push({ character: c.id, isHuman: false, slot: -1 });
+  }
+  return configs;
 }
