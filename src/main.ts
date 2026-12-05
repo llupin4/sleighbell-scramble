@@ -10,7 +10,7 @@ import { AudioBus } from './audio';
 import { Renderer } from './render/renderer';
 import { Ui, type Screen } from './ui';
 import { dealCards, shuffle, ROSTER, type Character } from './game/roster';
-import type { TimeOfDay, Weather } from './render/three/conditions';
+import { TIMES, WEATHERS, type TimeOfDay, type Weather } from './render/three/conditions';
 import { newRaceId, saveScore, browserStore } from './game/scores';
 
 const track = new Track();
@@ -27,6 +27,8 @@ class Game {
   private backStack: Screen[] = [];
 
   private sim: Sim | null = null;
+  /** Menu background race: bots only, dropped on the first Start Race. */
+  private attractSim: Sim | null = null;
   /** The chosen lineup, kept stable for Race Again. */
   private lineup: RacerConfig[] = [];
   private raceId = '';
@@ -101,6 +103,7 @@ class Game {
     window.addEventListener('pointerdown', () => this.audio.unlock());
     window.addEventListener('resize', () => this.renderer?.resize());
     this.ui.show('title');
+    this.startAttract();
     requestAnimationFrame(this.loop);
     // Test hook: lets headless playtest scripts drive and inspect the race.
     (window as unknown as { __sleighbell?: Game }).__sleighbell = this;
@@ -126,6 +129,7 @@ class Game {
 
   private toMenu(): void {
     this.sim = null;
+    this.startAttract();
     this.audio.stopMusic();
     this.audio.stopRunner();
     this.paused = false;
@@ -171,7 +175,24 @@ class Game {
     this.lineup = configs;
   }
 
+  /**
+   * Menu background: a bots-only race under random conditions, drawn behind
+   * the menus with a cinematic chase camera that cuts between sleds.
+   */
+  private startAttract(): void {
+    const bots = shuffle(ROSTER, Math.random)
+      .slice(0, 6)
+      .map((c) => ({ character: c.id, isHuman: false, slot: -1 }));
+    this.attractSim = new Sim(track, bots);
+    const time = TIMES[Math.floor(Math.random() * TIMES.length)];
+    const weather = WEATHERS[Math.floor(Math.random() * WEATHERS.length)];
+    this.renderer?.applyConditions(time, weather);
+    this.renderer?.setAttract(true);
+  }
+
   private startRace(): void {
+    this.attractSim = null;
+    this.renderer?.setAttract(false);
     this.raceId = newRaceId();
     this.sim = new Sim(track, this.lineup);
     this.renderer?.applyConditions(this.timeOfDay, this.weather);
@@ -241,16 +262,33 @@ class Game {
           this.ui.showResults(sim.results);
         }
       }
+    } else if (!sim && this.attractSim) {
+      // Menu background race: bots only and quiet — events are dropped.
+      this.acc += dt;
+      const inputs = this.attractSim.racers.map(() => NO_INPUT);
+      let steps = 0;
+      while (this.acc >= SIM.dt && steps < SIM.maxCatchUpSteps) {
+        this.attractSim.step(inputs);
+        this.acc -= SIM.dt;
+        steps++;
+      }
+      this.attractSim.events.length = 0;
+      // The reel loops: a finished attract race is replaced by a fresh one.
+      if (this.attractSim.phase === 'finished') {
+        this.acc = 0;
+        this.startAttract();
+      }
     } else {
       // Never let presses pile up while paused or on menus.
       this.input.consumePresses();
     }
 
-    if (sim) {
+    const drawSim = sim ?? this.attractSim;
+    if (drawSim) {
       // Residual of the fixed-step accumulator: how far into the next step
       // we are. Feeds render interpolation so motion is smooth between ticks.
-      const alpha = this.paused || sim.phase === 'countdown' ? 1 : Math.min(1, this.acc / SIM.dt);
-      this.renderer?.draw(sim, { now, sinceBell: this.sinceBell, alpha });
+      const alpha = this.paused || drawSim.phase === 'countdown' ? 1 : Math.min(1, this.acc / SIM.dt);
+      this.renderer?.draw(drawSim, { now, sinceBell: sim ? this.sinceBell : null, alpha });
     }
   };
 

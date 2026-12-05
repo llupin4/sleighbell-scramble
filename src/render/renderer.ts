@@ -76,6 +76,10 @@ export class Renderer {
   /** Billboards for the sim's roaming spots, matched by index. */
   private dynamicMeshes: THREE.Mesh[] = [];
   private dynamicKinds: ('candy' | 'present')[] = [];
+  /** Attract mode: bots-only race behind the menus, no HUD. */
+  private attract = false;
+  private attractFocus = 0;
+  private attractUntil = 0;
   private sprites: RacerSprites;
   private puffs: PuffClouds;
   private views: View[] = [];
@@ -200,7 +204,23 @@ export class Renderer {
     }
   }
 
+  /** Menu background mode: one full-canvas chase view of a bot sled. */
+  setAttract(on: boolean): void {
+    if (this.attract === on) return;
+    this.attract = on;
+    this.attractFocus = 0;
+    this.attractUntil = 0;
+    this.viewCount = -1;
+  }
+
   private humans(sim: Sim): Racer[] {
+    if (this.attract) {
+      // The cinematic view follows one bot at a time; switching focus cuts
+      // the chase camera to the next sled, like an arcade attract reel.
+      const n = sim.racers.length;
+      if (this.attractFocus >= n) this.attractFocus = 0;
+      return [sim.racers[this.attractFocus]];
+    }
     return sim.racers.filter((r) => r.isHuman).sort((a, b) => a.slot - b.slot);
   }
 
@@ -221,6 +241,15 @@ export class Renderer {
       this.sprites.setLineup(sim, (id) => this.textures(id));
     }
 
+    // Attract reel: every few seconds cut to a different sled so the menu
+    // background keeps moving without anyone driving.
+    if (this.attract && state.now >= this.attractUntil) {
+      this.attractUntil = state.now + 6 + Math.random() * 4;
+      const n = sim.racers.length;
+      let next = this.attractFocus;
+      while (n > 1 && next === this.attractFocus) next = Math.floor(Math.random() * n);
+      this.attractFocus = next;
+    }
     const humans = this.humans(sim);
     // Advance each view's chase camera and place its camera.
     this.views.forEach((view, i) => {
@@ -231,6 +260,13 @@ export class Renderer {
       const pose = chasePose(this.track, view.chase.state);
       view.cam.position.set(pose.pos.x, pose.pos.y, pose.pos.z);
       view.cam.lookAt(pose.target.x, pose.target.y, pose.target.z);
+      if (this.attract) {
+        // Push the focused sled out from behind the menu card: shifting the
+        // projection window rides it left or right of centre, alternating so
+        // consecutive cuts don't all land on the same side.
+        const side = this.attractFocus % 2 === 0 ? 0.22 : -0.22;
+        view.cam.setViewOffset(this.cssW, this.cssH, side * view.rect.w, 0, view.rect.w, view.rect.h);
+      }
       view.cam.updateMatrixWorld();
     });
 
@@ -373,6 +409,8 @@ export class Renderer {
   private drawHud(sim: Sim, humans: Racer[], state: DrawState): void {
     const ctx = this.hudCtx;
     ctx.clearRect(0, 0, this.cssW, this.cssH);
+    // Attract mode leaves the canvas to the menus: no HUD, map or countdown.
+    if (this.attract) return;
     const rects = splitRects(this.cssW, this.cssH, Math.max(1, humans.length));
     humans.forEach((focus, i) => {
       const r = rects[i];
