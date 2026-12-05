@@ -14,6 +14,9 @@
 - [x] Add a very Christmas themed and cheerful song on the win screen
 - [x] switch the game from time to laps, make that configurable. Default 6 laps as it is about 2 minutes or so. Once a player finishes they are controlled by an AI and the screen shows "Finished!" with their pole position in large letters in the middle
 - [x] Reduce # of peppermints and power ups by half, it's too chaotic with the current level
+- [ ] The "Finished" screen should stay up until the race fully concludes.
+- [ ] Update "About" screen to include scoring updates.
+- [ ] Revise the trees to look snow topped white all the time, they look brown in some scenes.
 
 # New powerups
 - [x] **Snowball Sling** — Press the item button to lob one snowball straight ahead. It bounces once, then bursts on contact with a rival or on its next landing. A hit briefly slows the rival and kicks their sled sideways while they retain steering. Give the snowball a visible ground shadow so players can judge the bounce. Test a direct hit, a bank shot off the snow, and a clean dodge.
