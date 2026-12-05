@@ -67,6 +67,7 @@ class Game {
       onNewGame: () => this.open('mode'),
       onMode: (m) => {
         this.mode = m;
+        this.ui.setSolo(m === 'solo');
         this.open('conditions');
       },
       onConditions: (time, weather) => {

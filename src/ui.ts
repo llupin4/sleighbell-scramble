@@ -35,6 +35,13 @@ export class Ui {
   private selWeather: Weather = 'clear';
   /** Off by default: the pond picks light and weather unless customised. */
   private customize = false;
+  /** Solo races hide the P2 column from the controls dialog. */
+  private solo = true;
+
+  /** Called when the player picks a mode; controls the controls dialog. */
+  setSolo(solo: boolean): void {
+    this.solo = solo;
+  }
 
   constructor(
     private root: HTMLElement,
@@ -231,7 +238,7 @@ export class Ui {
     const table = el('table', 'controls');
     panel.appendChild(table);
     const head = table.createTHead().insertRow();
-    for (const t of ['Action', 'P1', 'P2']) th(head, t);
+    for (const t of this.solo ? ['Action', 'Your keys'] : ['Action', 'P1', 'P2']) th(head, t);
     const rows: Array<[string, string, string]> = [
       ['Steer', 'A / D', '← / →'],
       ['Brake', 'S', '↓'],
@@ -244,17 +251,19 @@ export class Ui {
       const row = body.insertRow();
       td(row, a);
       td(row, p1);
-      td(row, p2);
+      // Solo players see one column; the arrow keys still work in Solo.
+      if (!this.solo) td(row, p2);
     }
     txt(panel, 'h2', null, 'POWER-UPS');
     const pt = el('table', 'controls');
     panel.appendChild(pt);
     const phead = pt.createTHead().insertRow();
     for (const t of ['Pickup', 'Use with', 'What it does']) th(phead, t);
+    const itemKey = this.solo ? 'Left Shift' : 'Left Shift / Enter';
     const prows: Array<[string, string, string]> = [
-      ['Candy discs', 'W / ↑', 'Spend 3 peppermints for a burst of speed. The dots on your HUD bar count them.'],
-      ['Puff', 'Left Shift / Enter', 'A present grants one item. Thrown behind your sled; the first rival through it slows down.'],
-      ['Shield', 'Left Shift / Enter', 'Blocks one puff for five seconds. A hit consumes it.'],
+      ['Candy discs', this.solo ? 'W' : 'W / ↑', 'Spend 3 peppermints for a burst of speed. The peppermints on your HUD count them.'],
+      ['Puff', itemKey, 'A present grants one item. Thrown behind your sled; the first rival through it slows down.'],
+      ['Shield', itemKey, 'Blocks one puff for five seconds. A hit consumes it.'],
     ];
     const pbody = pt.createTBody();
     for (const [a, p1, p2] of prows) {
@@ -263,7 +272,14 @@ export class Ui {
       td(row, p1);
       td(row, p2);
     }
-    txt(panel, 'p', 'hint', 'Auto-accelerate is on. Braking tightens your turn. Either control set works in Solo. Roaming coins and presents appear at random places on the course.');
+    txt(
+      panel,
+      'p',
+      'hint',
+      this.solo
+        ? 'Auto-accelerate is on. Braking tightens your turn. The arrow keys work in Solo too. Roaming coins and presents appear at random places on the course.'
+        : 'Auto-accelerate is on. Braking tightens your turn. Roaming coins and presents appear at random places on the course.',
+    );
     const btns = el('div', 'btn-row');
     panel.appendChild(btns);
     button(btns, 'Start Race', () => this.cb.onStart(), 'primary');
