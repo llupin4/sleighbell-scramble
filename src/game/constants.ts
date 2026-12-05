@@ -111,27 +111,6 @@ export const SHIELD = {
   duration: 5,
 };
 
-/** Snowball Sling: a fast, low-arc shot that flies straight down the track.
- *  Unlike the puff it is not consumed by its first victim: it keeps flying
- *  and spins out every rival it reaches, once each, until it melts. A shield
- *  absorbs the snowball entirely. Stacks up to SLING.stack in one slot. */
-export const SLING = {
-  /** Muzzle speed; comfortably faster than any sled on the pond. */
-  speed: 128,
-  /** Hit radius against a sled centre. */
-  radius: 8,
-  /** Lifetime before the snowball melts into the snow. */
-  life: 2.2,
-  /** Spin-out duration on a hit. */
-  spinTime: 1.4,
-  /** Pirouette rate while spun out, rad/s. */
-  spinRate: 9,
-  /** Top-speed multiplier while spun out. */
-  spinMult: 0.35,
-  /** Most snowballs held in one slot. */
-  stack: 3,
-};
-
 export const BOT = {
   /** Per-bot top speed variation. */
   speedSpread: 0.07,
