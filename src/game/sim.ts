@@ -4,12 +4,12 @@
 
 import { Track, segmentsCross, HALF_W, BANK } from './track';
 import {
-  SIM, RACE, SLED, BOOST, CANDY, PRESENT, PUFF, SHIELD, BOT, SCORE, COLLIDE,
-  DYNAMIC,
+  SIM, RACE, SLED, BOOST, CANDY, PRESENT, PUFF, SHIELD, SLING, BOT, SCORE,
+  COLLIDE, DYNAMIC,
 } from './constants';
 
 export type Phase = 'countdown' | 'racing' | 'finished';
-export type ItemKind = 'puff' | 'shield';
+export type ItemKind = 'puff' | 'shield' | 'sling';
 export type Mode = 'solo' | 'coop';
 
 export interface RacerConfig {
@@ -60,6 +60,10 @@ export interface Racer {
 
   candy: number;
   item: ItemKind | null;
+  /** Stack count of the held item; snowballs stack, puff and shield do not. */
+  itemCount: number;
+  /** Race time until which the sled is spun out; 0 while in control. */
+  spinUntil: number;
   /** Race-time when the held item became usable by bots. */
   itemReadyAt: number;
 
@@ -91,6 +95,17 @@ export interface Puff {
   bornAt: number;
 }
 
+/** A Snowball Sling shot: flies straight, pierces, melts on SLING.life. */
+export interface Sling {
+  x: number;
+  y: number;
+  heading: number;
+  owner: number;
+  bornAt: number;
+  /** Racer ids this snowball has already spun out. */
+  hit: number[];
+}
+
 export interface SpotState {
   kind: 'candy' | 'present';
   x: number;
@@ -111,6 +126,8 @@ export type SimEvent =
   | { type: 'puffDrop'; racer: number }
   | { type: 'shieldUp'; racer: number }
   | { type: 'puffHit'; racer: number; blocked: boolean }
+  | { type: 'slingFire'; racer: number; count: number }
+  | { type: 'slingHit'; racer: number; blocked: boolean }
   | { type: 'bump'; a: number; b: number; force: number }
   | { type: 'lap'; racer: number; laps: number }
   | { type: 'recover'; racer: number }
@@ -137,6 +154,7 @@ export class Sim {
   readonly mode: Mode;
   racers: Racer[] = [];
   puffs: Puff[] = [];
+  slings: Sling[] = [];
   spots: SpotState[] = [];
   events: SimEvent[] = [];
   phase: Phase = 'countdown';
@@ -230,6 +248,8 @@ export class Sim {
         sectorDist: 0,
         candy: 0,
         item: null,
+        itemCount: 0,
+        spinUntil: 0,
         itemReadyAt: 0,
         finishedAt: -1,
         finishPlace: 0,
@@ -272,6 +292,7 @@ export class Sim {
     this.resolveCollisions();
     this.stepSpots();
     this.stepPuffs();
+    this.stepSlings();
     this.updateStandings();
 
     // Lap-based race: the bell falls when the last sled takes the line.
@@ -307,6 +328,13 @@ export class Sim {
       input = NO_INPUT;
     }
 
+    // A spun-out sled pirouettes and ignores every control until it recovers.
+    const spinning = this.time < r.spinUntil;
+    if (spinning) {
+      input = NO_INPUT;
+      r.heading += SLING.spinRate * SIM.dt;
+    }
+
     // Steering. Braking tightens turns; velocity lags the heading via grip.
     const braking = input.brake;
     const turnRate = SLED.turn * (braking ? SLED.brakeTurnMult : 1);
@@ -325,6 +353,7 @@ export class Sim {
     if (braking) target *= SLED.brakeSpeedMult;
     if (inSnow) target *= SLED.snowMult;
     if (this.time < r.slowUntil) target *= PUFF.slowMult;
+    if (spinning) target *= SLING.spinMult;
 
     // Velocity follows the target along the heading.
     const desX = Math.cos(r.heading) * target;
@@ -491,6 +520,7 @@ export class Sim {
         if (r.item) continue; // full slot leaves the present available
         const item: ItemKind = this.rng() < 0.5 ? 'puff' : 'shield';
         r.item = item;
+        r.itemCount = 1;
         r.itemReadyAt = this.time + BOT.itemDelay[0] + this.rng() * (BOT.itemDelay[1] - BOT.itemDelay[0]);
         spot.respawnAt = this.time + PRESENT.respawn * this.respawnJitter();
         this.events.push({ type: 'present', racer: r.id, item });
@@ -506,12 +536,50 @@ export class Sim {
         owner: r.id,
         bornAt: this.time,
       });
+      r.itemCount = 0; // one puff per use, slot empties
       this.events.push({ type: 'puffDrop', racer: r.id });
+    } else if (r.item === 'sling') {
+      // Muzzle just ahead of the sled so the shot never hits its owner.
+      this.slings.push({
+        x: r.x + Math.cos(r.heading) * 14,
+        y: r.y + Math.sin(r.heading) * 14,
+        heading: r.heading,
+        owner: r.id,
+        bornAt: this.time,
+        hit: [],
+      });
+      r.itemCount = Math.max(0, r.itemCount - 1);
+      this.events.push({ type: 'slingFire', racer: r.id, count: r.itemCount });
     } else {
       r.shieldUntil = this.time + SHIELD.duration;
+      r.itemCount = 0; // one shield per use, slot empties
       this.events.push({ type: 'shieldUp', racer: r.id });
     }
-    r.item = null;
+    // Stackable slots only empty when the last snowball is spent.
+    if (r.itemCount <= 0) r.item = null;
+  }
+
+  /** Snowball shots fly straight and pierce: each rival is spun out once per
+   *  snowball; a shield absorbs the snowball entirely. They melt on SLING.life. */
+  private stepSlings(): void {
+    this.slings = this.slings.filter((s) => {
+      if (this.time - s.bornAt > SLING.life) return false;
+      s.x += Math.cos(s.heading) * SLING.speed * SIM.dt;
+      s.y += Math.sin(s.heading) * SLING.speed * SIM.dt;
+      for (const r of this.racers) {
+        if (r.id === s.owner || s.hit.includes(r.id)) continue;
+        if (Math.hypot(r.x - s.x, r.y - s.y) > SLING.radius + COLLIDE.radius) continue;
+        if (this.time < r.shieldUntil) {
+          r.shieldUntil = 0;
+          this.events.push({ type: 'slingHit', racer: r.id, blocked: true });
+          return false; // the shield eats the snowball
+        }
+        r.spinUntil = this.time + SLING.spinTime;
+        s.hit.push(r.id);
+        this.events.push({ type: 'slingHit', racer: r.id, blocked: false });
+      }
+      return true;
+    });
   }
 
   /** Random respawn spread so pickups never return in lockstep. */
