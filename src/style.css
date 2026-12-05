@@ -81,11 +81,11 @@ body {
 /* The launch confirm dialog is wide: two tables side by side, no scrolling. */
 .panel.wide {
   max-width: 62rem;
-  padding: 1rem 1.5rem;
+  padding: 0.75rem 1.5rem;
 }
 
 .panel.wide h1 {
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.25rem;
 }
 
 .panel.wide .hint {
@@ -112,6 +112,7 @@ body {
 
 .duo-col table {
   width: 100%;
+  margin: 0.25rem auto;
 }
 
 .duo-col h2 {
@@ -340,6 +341,17 @@ th {
 
 .controls td:first-child {
   color: #aab3d9;
+}
+
+/* The controls dialog packs two tables onto one screen: tighter cells and a
+   wider power-up column keep it inside 960x540 without scrolling. */
+.panel.wide table td,
+.panel.wide table th {
+  padding: 0.1875rem 0.5rem;
+}
+
+.panel.wide .duo-col:last-child {
+  flex: 1.5;
 }
 
 /* Toast for save failures and brief notices. */

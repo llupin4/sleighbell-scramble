@@ -179,7 +179,7 @@ export class Ui {
 
   private title(panel: HTMLElement): void {
     txt(panel, 'h1', null, 'SLEIGHBELL SCRAMBLE');
-    txt(panel, 'p', 'tagline', 'Laps, not minutes, decide it. Meet you at the millpond.');
+    txt(panel, 'p', 'tagline', 'Fun holiday races around the millpond — candy, presents and a friendly bell.');
     const btns = el('div', 'btn-row');
     panel.appendChild(btns);
     button(btns, 'New Game', () => this.cb.onNewGame(), 'primary');
@@ -194,7 +194,6 @@ export class Ui {
     button(btns, 'Solo', () => this.cb.onMode('solo'), 'primary');
     button(btns, 'Two Players', () => this.cb.onMode('coop'));
     button(btns, 'Back', () => this.cb.onBack());
-    txt(panel, 'p', 'hint', 'Six racers. The laps decide it. The bell rings when the last sled takes the line.');
   }
 
   /** Time of day and weather for Clocktower Common; optional custom pick. */
@@ -274,7 +273,6 @@ export class Ui {
       }
     }
 
-    txt(panel, 'p', 'hint', 'In a blizzard the far bank fades, but the peppermints and boost strip stay in view.');
     const btns = el('div', 'btn-row inline');
     panel.appendChild(btns);
     button(
@@ -322,22 +320,30 @@ export class Ui {
       // Solo players see one column; the arrow keys still work in Solo.
       if (!this.solo) td(row, p2);
     }
+    // One hint line covers the use key for every row, so the descriptions
+    // get the width and the dialog still fits 960x540 without scrolling.
+    txt(right, 'p', 'hint',
+      this.solo
+        ? 'Candy boosts with W; a held item uses with Left Shift.'
+        : 'Candy boosts with W or Up; a held item uses with Left Shift (P1) or Enter (P2).');
     const pt = el('table', 'controls');
     right.appendChild(pt);
     const phead = pt.createTHead().insertRow();
-    for (const t of ['Pickup', 'Use with', 'What it does']) th(phead, t);
-    const itemKey = this.solo ? 'Left Shift' : 'Left Shift / Enter';
-    const prows: Array<[string, string, string]> = [
-      ['Candy discs', this.solo ? 'W' : 'W / ↑', 'Spend 3 peppermints for a burst of speed. The peppermints on your HUD count them.'],
-      ['Puff', itemKey, 'A present grants one item. Thrown behind your sled; the first rival through it slows down.'],
-      ['Shield', itemKey, 'Blocks one puff for five seconds. A hit consumes it.'],
+    for (const t of ['Pickup', 'What it does']) th(phead, t);
+    const prows: Array<[string, string]> = [
+      ['Candy discs', 'Spend 3 peppermints for a speed burst.'],
+      ['Puff', 'Behind your sled; the first rival through it slows.'],
+      ['Shield', 'Blocks one puff for five seconds.'],
+      ['Sling', 'Lob ahead: bounces once, then bursts; hits slow rivals.'],
+      ['Cookie', 'Fan of three cookies behind you; one slips a rival wide.'],
+      ['Holly', 'Deep snow at racing speed for three seconds.'],
+      ['Bell', 'A pulse nudges nearby rivals outward once.'],
     ];
     const pbody = pt.createTBody();
-    for (const [a, p1, p2] of prows) {
+    for (const [a, what] of prows) {
       const row = pbody.insertRow();
       td(row, a);
-      td(row, p1);
-      td(row, p2);
+      td(row, what);
     }
     txt(
       panel,
