@@ -238,6 +238,9 @@ export class AudioBus {
   private nextNoteAt = 0;
 
   private static readonly STEP = 0.21; // seconds per eighth note (~143bpm)
+  private static readonly MENU_STEP = 0.42; // the menu loop runs at half tempo
+  /** Which loop the music timer is playing. */
+  private musicMode: 'race' | 'menu' = 'race';
   /** 0 = rest. Public-domain chorus melody on an eighth-note grid. */
   private static readonly MELODY = [
     659, 0, 659, 0, 659, 0, 784, 0,
@@ -248,11 +251,19 @@ export class AudioBus {
   /** One bass root per bar (32 steps = 4 bars of 8; repeated an octave up). */
   private static readonly BASS = [131, 131, 131, 131, 131, 131, 98, 131];
 
-  startMusic(): void {
-    if (!this.ctx || this.musicTimer !== null) return;
+  startMusic(mode: 'race' | 'menu' = 'race'): void {
+    if (!this.ctx) return;
+    if (this.musicTimer !== null && this.musicMode === mode) return;
+    this.stopMusic();
+    this.musicMode = mode;
     this.musicStep = 0;
     this.nextNoteAt = this.ctx.currentTime + 0.1;
     this.musicTimer = window.setInterval(() => this.scheduleMusic(), 90);
+  }
+
+  /** Slower, somber holiday loop for the menus and the attract race. */
+  startMenuMusic(): void {
+    this.startMusic('menu');
   }
 
   stopMusic(): void {
@@ -264,7 +275,7 @@ export class AudioBus {
 
   private scheduleMusic(): void {
     if (!this.ctx) return;
-    const STEP = AudioBus.STEP;
+    const STEP = this.musicMode === 'menu' ? AudioBus.MENU_STEP : AudioBus.STEP;
     // Catch up (or skip) if the tab was throttled; never burst old notes.
     if (this.nextNoteAt < this.ctx.currentTime - 0.5) {
       this.nextNoteAt = this.ctx.currentTime + 0.05;
@@ -278,15 +289,25 @@ export class AudioBus {
 
   private playMusicStep(step: number, when: number): void {
     if (this.muted) return;
+    const menu = this.musicMode === 'menu';
     const note = AudioBus.MELODY[step];
-    if (note > 0) this.tone(note, 0.18, 'triangle', 0.07, when);
-    // Sleigh-bell tick every eighth, softer off-beat.
-    this.noiseBurst(0.05, step % 2 === 0 ? 0.03 : 0.018, 'highpass', 6000, 6000, when, 2);
+    if (note > 0) {
+      // The menu variant plays the same chorus an octave down at half tempo:
+      // slower and somber, but still recognisably holiday.
+      this.tone(menu ? note / 2 : note, menu ? 0.5 : 0.18, 'triangle', menu ? 0.06 : 0.07, when);
+    }
+    if (menu) {
+      // A soft bell shimmer at the top of each bar instead of sleigh ticks.
+      if (step % 8 === 0) this.noiseBurst(0.5, 0.012, 'highpass', 7000, 7000, when, 2);
+    } else {
+      // Sleigh-bell tick every eighth, softer off-beat.
+      this.noiseBurst(0.05, step % 2 === 0 ? 0.03 : 0.018, 'highpass', 6000, 6000, when, 2);
+    }
     // Bass on the beat: root, fifth under the back half of each bar.
     if (step % 2 === 0) {
       const bar = Math.floor(step / 8) % AudioBus.BASS.length;
       const root = AudioBus.BASS[bar];
-      this.tone(step % 8 === 4 ? root * 1.5 : root, 0.19, 'triangle', 0.055, when);
+      this.tone(menu ? root / 2 : step % 8 === 4 ? root * 1.5 : root, menu ? 0.5 : 0.19, 'triangle', menu ? 0.05 : 0.055, when);
     }
   }
 

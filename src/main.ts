@@ -101,9 +101,15 @@ class Game {
       // Losing focus clears input (done by InputManager) and pauses the race.
       if (this.sim && this.sim.phase !== 'finished') this.setPaused(true);
     };
-    this.input.onAnyKey = () => this.audio.unlock();
+    this.input.onAnyKey = () => {
+      this.audio.unlock();
+      this.applyScreenMusic();
+    };
     // Clicking menu buttons is also a user gesture for audio.
-    window.addEventListener('pointerdown', () => this.audio.unlock());
+    window.addEventListener('pointerdown', () => {
+      this.audio.unlock();
+      this.applyScreenMusic();
+    });
     window.addEventListener('resize', () => this.renderer?.resize());
     this.ui.show('title');
     this.startAttract();
@@ -118,6 +124,14 @@ class Game {
     this.backStack.push(this.screen);
     this.screen = screen;
     this.ui.show(screen);
+    this.applyScreenMusic();
+  }
+
+  /** Menus carry the slow somber holiday loop; races carry the bright one.
+   *  Only starts: the race and results paths stop or switch the loop. */
+  private applyScreenMusic(): void {
+    const menus: Screen[] = ['title', 'mode', 'conditions', 'deal', 'controls', 'scores', 'about'];
+    if (menus.includes(this.screen)) this.audio.startMenuMusic();
   }
 
   private back(): void {
@@ -128,6 +142,7 @@ class Game {
     } else {
       this.ui.show(prev);
     }
+    this.applyScreenMusic();
   }
 
   private toMenu(): void {
@@ -135,13 +150,13 @@ class Game {
     this.ui.hideFinished();
     this.sim = null;
     this.startAttract();
-    this.audio.stopMusic();
     this.audio.stopRunner();
     this.paused = false;
     this.sinceBell = null;
     this.backStack = [];
     this.screen = 'title';
     this.ui.show('title');
+    this.applyScreenMusic();
   }
 
   private startDeal(): void {
