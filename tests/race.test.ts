@@ -3,7 +3,8 @@
 
 import { describe, expect, it } from 'vitest';
 import { Sim, NO_INPUT, pointsFor, type Phase } from '../src/game/sim';
-import { makeTrack, mulberry32 } from './helpers';
+import { makeSim, makeTrack, mulberry32, noInputs, placeBeforeGate, stageFinalLap, stepTimes } from './helpers';
+import { HALF_W } from '../src/game/track';
 import { RACE } from '../src/game/constants';
 
 describe('race clock', () => {
@@ -15,11 +16,11 @@ describe('race clock', () => {
     expect(sim.phase).toBe('countdown');
     for (let i = 0; i < 100; i++) sim.step([NO_INPUT, NO_INPUT]);
     expect(sim.phase).toBe('countdown');
-    expect(sim.timeLeft).toBe(RACE.duration);
+    expect(sim.time).toBe(0);
 
     for (let i = 0; i < 100; i++) sim.step([NO_INPUT, NO_INPUT]);
     expect(sim.phase).toBe('racing');
-    expect(sim.timeLeft).toBeLessThan(RACE.duration);
+    expect(sim.time).toBeGreaterThan(0);
   });
 });
 
@@ -38,7 +39,8 @@ describe('full headless race', () => {
 
     const firstLapAt = new Map<number, number>();
     let guard = 0;
-    const maxSteps = Math.ceil((RACE.duration + RACE.countdown + 1) * 60);
+    // Six laps at the 18-24s clean-lap target, plus a wide stall margin.
+    const maxSteps = Math.ceil((RACE.laps * 30 + RACE.countdown + 5) * 60);
     while ((sim.phase as Phase) !== 'finished' && guard++ < maxSteps) {
       sim.step(sim.racers.map(() => ({ ...NO_INPUT })));
       for (const ev of sim.events) {
@@ -57,11 +59,12 @@ describe('full headless race', () => {
       expect(r.points).toBe(pointsFor(r.laps, r.place));
     }
 
-    // Every racer stays on a valid course state.
+    // Every racer stays on a valid course state and takes the line.
     for (const r of sim.racers) {
       expect(Number.isFinite(r.x)).toBe(true);
       expect(Number.isFinite(r.y)).toBe(true);
-      expect(r.laps).toBeGreaterThanOrEqual(2);
+      expect(r.laps).toBe(sim.lapsTarget);
+      expect(r.finishPlace).toBeGreaterThan(0);
     }
 
     // Tuning guard: a bot's first lap should land near the design target of
@@ -72,5 +75,52 @@ describe('full headless race', () => {
     console.log('first lap times:', laps.map((t) => t.toFixed(1)).join(', '));
     expect(best).toBeGreaterThanOrEqual(15);
     expect(best).toBeLessThanOrEqual(30);
+  });
+});
+
+describe('lap-based finish', () => {
+  it('ends only when every racer takes the line', () => {
+    const sim = makeSim(6, mulberry32(7));
+    stageFinalLap(sim);
+    for (let i = 0; i < 90 && sim.phase !== 'finished'; i++) sim.step(noInputs(sim));
+    expect(sim.phase).toBe('finished');
+    expect(sim.results.map((r) => r.place).sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  it('hands a finished human sled to the bot brain', () => {
+    const sim = makeSim(2, mulberry32(8));
+    const human = sim.racers[0];
+    human.laps = sim.lapsTarget - 1;
+    human.sectorsDone = 3;
+    placeBeforeGate(sim, human, 0, 6);
+    for (let i = 0; i < 90 && human.finishPlace === 0; i++) sim.step(noInputs(sim));
+    expect(human.finishPlace).toBeGreaterThan(0);
+
+    // Hard steering and braking must not move a finished sled off the road:
+    // from here the bot brain owns the input.
+    for (let i = 0; i < 120; i++) {
+      sim.step(
+        sim.racers.map((_, idx) =>
+          idx === 0 ? { steer: 1, brake: true, boost: false, item: false } : { ...NO_INPUT },
+        ),
+      );
+    }
+    const proj = sim.track.project(human.x, human.y, human.hintIndex);
+    expect(Math.abs(proj.lat)).toBeLessThan(HALF_W);
+  });
+
+  it('honours a configurable lap count', () => {
+    const sim = new Sim(
+      makeTrack(),
+      [{ character: 'santa', isHuman: true, slot: 0 }],
+      mulberry32(9),
+      3,
+    );
+    expect(sim.lapsTarget).toBe(3);
+    stepTimes(sim, 240);
+    stageFinalLap(sim);
+    for (let i = 0; i < 90 && sim.phase !== 'finished'; i++) sim.step(noInputs(sim));
+    expect(sim.phase).toBe('finished');
+    expect(sim.results.every((r) => r.laps === 3)).toBe(true);
   });
 });

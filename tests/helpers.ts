@@ -43,6 +43,22 @@ export function placeBeforeGate(sim: Sim, racer: Racer, gateIdx: number, back = 
   racer.stuckTime = 0;
 }
 
+/** Put every racer one lap short of the target, just before the finish line,
+ *  staggered like the grid so they do not stack on one point. */
+export function stageFinalLap(sim: Sim): void {
+  sim.racers.forEach((r, i) => {
+    r.laps = sim.lapsTarget - 1;
+    r.sectorsDone = 3;
+    const row = Math.floor(i / 2);
+    const col = i % 2;
+    placeBeforeGate(sim, r, 0, 6 + row * 6);
+    const sm = sim.track.sampleAt(sim.track.gates[0].s);
+    const lat = col === 0 ? -9 : 9;
+    r.x += sm.nx * lat;
+    r.y += sm.ny * lat;
+  });
+}
+
 /** Place a racer `ahead` px past a gate, facing backwards (reverse crossing). */
 export function placePastGateFacingBack(sim: Sim, racer: Racer, gateIdx: number, ahead = 8): void {
   const g = sim.track.gates[gateIdx];

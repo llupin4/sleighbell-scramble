@@ -365,9 +365,11 @@ describe('HUD overlay', () => {
     r.candy = 6;
     r.item = 'shield';
     const ctx = makeStubCtx();
+    sim.time = 125;
     drawHudBar(ctx, sim, r, 0, 0, 640, 360, 0);
     const texts = ctx.calls.filter((c) => c.op === 'fillText' && c.style).map((c) => c.style!);
-    expect(texts).toContain('2:00');
+    // Lap-based race: the clock counts up, so 125s reads 2:05.
+    expect(texts).toContain('2:05');
     expect(texts.some((t) => t.includes('LAP'))).toBe(true);
     expect(texts).toContain('SHIELD');
     expect(texts).toContain('SHIFT');
@@ -430,7 +432,7 @@ describe('HUD overlay', () => {
     const ctx2 = makeStubCtx();
     drawBellBanner(ctx2, 640, 360, 0.5);
     const texts2 = ctx2.calls.filter((c) => c.op === 'fillText' && c.style).map((c) => c.style!);
-    expect(texts2).toContain("TIME'S UP!");
+    expect(texts2).toContain('THE BELL RINGS!');
     expect(ctx2.badArgs).toBe(0);
   });
 });

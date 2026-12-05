@@ -1,7 +1,8 @@
 // Sled-on-sled collisions: separation, momentum transfer and bump events.
 
 import { describe, expect, it } from 'vitest';
-import { makeSim, noInputs, mulberry32 } from './helpers';
+import { makeSim, makeTrack, noInputs, mulberry32 } from './helpers';
+import { Sim, type Phase } from '../src/game/sim';
 import { COLLIDE } from '../src/game/constants';
 
 const MIN = COLLIDE.radius * 2;
@@ -74,8 +75,16 @@ describe('sled collisions', () => {
   });
 
   it('a full six-sled race keeps every pair apart after each step', () => {
-    const sim = makeSim(6, mulberry32(42));
-    for (let i = 0; i < 60 * 125 && sim.phase !== 'finished'; i++) {
+    // All-bot field: a lap-based race only ends when everyone takes the
+    // line, and an idle human never would.
+    const sim = new Sim(
+      makeTrack(),
+      Array.from({ length: 6 }, () => ({ character: 'santa', isHuman: false, slot: -1 })),
+      mulberry32(42),
+    );
+    sim.phase = 'racing';
+    // Six laps at the 18-24s clean-lap target, plus a wide stall margin.
+    for (let i = 0; i < 60 * 200 && (sim.phase as Phase) !== 'finished'; i++) {
       sim.step(noInputs(sim));
       sim.events.length = 0;
       for (let p = 0; p < sim.racers.length; p++) {

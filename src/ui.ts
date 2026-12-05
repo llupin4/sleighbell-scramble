@@ -4,7 +4,7 @@
 import { characterById, type Character } from './game/roster';
 import type { RaceResult } from './game/sim';
 import { loadScores, browserStore, sortScores, type ScoreRecord } from './game/scores';
-import { SCORE } from './game/constants';
+import { SCORE, RACE } from './game/constants';
 import { drawPortrait } from './render/renderer';
 import { CREATOR } from './config';
 import { TIMES, WEATHERS, type TimeOfDay, type Weather } from './render/three/conditions';
@@ -16,7 +16,7 @@ export type Screen =
 export interface UiCallbacks {
   onNewGame(): void;
   onMode(mode: 'solo' | 'coop'): void;
-  onConditions(time: TimeOfDay, weather: Weather): void;
+  onConditions(time: TimeOfDay, weather: Weather, laps: number): void;
   onDealPick(id: string): void;
   onStart(): void;
   onRematch(): void;
@@ -35,6 +35,10 @@ export class Ui {
   private selWeather: Weather = 'clear';
   /** Off by default: the pond picks light and weather unless customised. */
   private customize = false;
+  /** Race length pick; laps, not minutes, decide the race. */
+  private selLaps: number = RACE.laps;
+  private finishedEl: HTMLElement | null = null;
+  private finishedTimer: number | undefined;
   /** Solo races hide the P2 column from the controls dialog. */
   private solo = true;
 
@@ -47,7 +51,33 @@ export class Ui {
     private root: HTMLElement,
     private toastEl: HTMLElement,
     private cb: UiCallbacks,
-  ) {}
+  ) {
+    this.finishedEl = document.getElementById('finished');
+  }
+
+  /** Big centre callout: FINISHED! plus the finishing position, in letters. */
+  showFinished(place: number): void {
+    if (!this.finishedEl) return;
+    this.finishedEl.innerHTML = '';
+    const word = el('div', 'fin-word');
+    word.textContent = 'FINISHED!';
+    const big = el('div', 'fin-place');
+    big.textContent = ordinal(place);
+    this.finishedEl.appendChild(word);
+    this.finishedEl.appendChild(big);
+    this.finishedEl.classList.remove('hidden');
+    // Restart the pop-in animation even on a back-to-back finish.
+    this.finishedEl.classList.remove('pop');
+    void this.finishedEl.offsetWidth;
+    this.finishedEl.classList.add('pop');
+    window.clearTimeout(this.finishedTimer);
+    this.finishedTimer = window.setTimeout(() => this.hideFinished(), 3600);
+  }
+
+  hideFinished(): void {
+    window.clearTimeout(this.finishedTimer);
+    this.finishedEl?.classList.add('hidden');
+  }
 
   show(screen: Screen): void {
     this.root.innerHTML = '';
@@ -136,7 +166,7 @@ export class Ui {
 
   private title(panel: HTMLElement): void {
     txt(panel, 'h1', null, 'SLEIGHBELL SCRAMBLE');
-    txt(panel, 'p', 'tagline', 'Two minutes on the clock. Meet you at the millpond.');
+    txt(panel, 'p', 'tagline', 'Laps, not minutes, decide it. Meet you at the millpond.');
     const btns = el('div', 'btn-row');
     panel.appendChild(btns);
     button(btns, 'New Game', () => this.cb.onNewGame(), 'primary');
@@ -151,13 +181,31 @@ export class Ui {
     button(btns, 'Solo', () => this.cb.onMode('solo'), 'primary');
     button(btns, 'Two Players', () => this.cb.onMode('coop'));
     button(btns, 'Back', () => this.cb.onBack());
-    txt(panel, 'p', 'hint', 'Six racers. One 120-second race. The bell rings when the two minutes are up.');
+    txt(panel, 'p', 'hint', 'Six racers. The laps decide it. The bell rings when the last sled takes the line.');
   }
 
   /** Time of day and weather for Clocktower Common; optional custom pick. */
   private conditions(panel: HTMLElement): void {
+    // Tight rhythm: race length plus the customize columns must fit 960x540.
+    panel.classList.add('tight');
     txt(panel, 'h1', null, 'CONDITIONS');
 
+    // Race length is always configurable; light and weather are not. A
+    // compact row keeps the dialog from scrolling at the 960x540 design size.
+    txt(panel, 'h2', null, 'RACE LENGTH');
+    const lapRow = el('div', 'btn-row inline');
+    panel.appendChild(lapRow);
+    for (const laps of RACE.lapOptions) {
+      button(
+        lapRow,
+        `${laps} laps`,
+        () => {
+          this.selLaps = laps;
+          this.show('conditions');
+        },
+        laps === this.selLaps ? 'sel' : '',
+      );
+    }
     // The picker is opt-in: unchecked leaves light and weather to chance.
     const row = el('label', 'check-row');
     const check = el('input');
@@ -172,15 +220,6 @@ export class Ui {
     row.appendChild(check);
     row.appendChild(span);
     panel.appendChild(row);
-
-    txt(
-      panel,
-      'p',
-      'tagline',
-      this.customize
-        ? 'Pick the light and the weather for your race.'
-        : 'Leave it to the pond: light and weather are picked at random for this race.',
-    );
 
     if (this.customize) {
       const cols = el('div', 'cond-cols');
@@ -222,8 +261,8 @@ export class Ui {
       }
     }
 
-    txt(panel, 'p', 'hint', 'Any weather can occur at any time of day. In a blizzard the far bank fades, but the peppermints and boost strip stay in view.');
-    const btns = el('div', 'btn-row');
+    txt(panel, 'p', 'hint', 'In a blizzard the far bank fades, but the peppermints and boost strip stay in view.');
+    const btns = el('div', 'btn-row inline');
     panel.appendChild(btns);
     button(
       btns,
@@ -231,7 +270,7 @@ export class Ui {
       () => {
         const time = this.customize ? this.selTime : TIMES[Math.floor(Math.random() * TIMES.length)];
         const weather = this.customize ? this.selWeather : WEATHERS[Math.floor(Math.random() * WEATHERS.length)];
-        this.cb.onConditions(time, weather);
+        this.cb.onConditions(time, weather, this.selLaps);
       },
       'primary',
     );

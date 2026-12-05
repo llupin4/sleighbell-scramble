@@ -4,7 +4,7 @@
 import './style.css';
 import { Sim, NO_INPUT, type RacerConfig, type StepInput } from './game/sim';
 import { Track } from './game/track';
-import { SIM, SLED, BOOST } from './game/constants';
+import { SIM, SLED, BOOST, RACE } from './game/constants';
 import { InputManager } from './input';
 import { AudioBus } from './audio';
 import { Renderer } from './render/renderer';
@@ -32,6 +32,8 @@ class Game {
   /** The chosen lineup, kept stable for Race Again. */
   private lineup: RacerConfig[] = [];
   private raceId = '';
+  /** Laps per race, picked on the conditions screen; default RACE.laps. */
+  private raceLaps: number = RACE.laps;
 
   private deal: Character[] = [];
   private dealPhase: 'p1' | 'p2' = 'p1';
@@ -72,9 +74,10 @@ class Game {
         this.ui.setSolo(m === 'solo');
         this.open('conditions');
       },
-      onConditions: (time, weather) => {
+      onConditions: (time, weather, laps) => {
         this.timeOfDay = time;
         this.weather = weather;
+        this.raceLaps = laps;
         this.startDeal();
       },
       onDealPick: (id) => this.dealPick(id),
@@ -129,6 +132,7 @@ class Game {
 
   private toMenu(): void {
     this.audio.stopVictory();
+    this.ui.hideFinished();
     this.sim = null;
     this.startAttract();
     this.audio.stopMusic();
@@ -183,8 +187,9 @@ class Game {
     this.attractSim = null;
     this.renderer?.setAttract(false);
     this.raceId = newRaceId();
-    this.sim = new Sim(track, this.lineup);
+    this.sim = new Sim(track, this.lineup, Math.random, this.raceLaps);
     this.renderer?.applyConditions(this.timeOfDay, this.weather);
+    this.ui.hideFinished();
     this.paused = false;
     this.sinceBell = null;
     this.resultsShown = false;
@@ -337,6 +342,14 @@ class Game {
         case 'puffHit': this.audio.puffHit(ev.blocked); break;
         case 'bump': this.audio.bump(ev.force); break;
         case 'lap': this.audio.lap(); break;
+        case 'finished':
+          // A human took the line: hand the sled to the bot and call it out.
+          // Bots finish silently; the results table tells that story later.
+          if (sim.racers[ev.racer]?.isHuman) {
+            this.ui.showFinished(ev.place);
+            this.audio.finished();
+          }
+          break;
         case 'bell':
           this.audio.bell();
           this.audio.stopMusic();

@@ -6,7 +6,7 @@ import { raceLineup, ROSTER } from '../src/game/roster';
 import { Sim, pointsFor } from '../src/game/sim';
 import { Track } from '../src/game/track';
 import { RACERS_PER_RACE } from '../src/game/constants';
-import { mulberry32, stepTimes } from './helpers';
+import { mulberry32, noInputs, stageFinalLap, stepTimes } from './helpers';
 
 describe('race grid', () => {
   it('is exactly six sleds in solo and in coop', () => {
@@ -34,11 +34,11 @@ describe('race grid', () => {
   it('gives six racers six finite results at the bell', () => {
     const sim = new Sim(new Track(), raceLineup(['santa'], false, mulberry32(4)));
     expect(sim.racers).toHaveLength(RACERS_PER_RACE);
-    // A six-lap finish: clear the countdown, set the laps, let the bell fall.
+    // A six-lap finish: clear the countdown, stage the final lap, and let
+    // the bell fall as the last sled takes the line.
     stepTimes(sim, 240);
-    for (const r of sim.racers) r.laps = 6;
-    sim.timeLeft = 0.001;
-    sim.step(sim.racers.map(() => ({ steer: 0, brake: false, boost: false, item: false })));
+    stageFinalLap(sim);
+    for (let i = 0; i < 90 && sim.phase !== 'finished'; i++) sim.step(noInputs(sim));
     expect(sim.phase).toBe('finished');
     expect(sim.results).toHaveLength(RACERS_PER_RACE);
     const expected = [1000, 850, 750, 690, 650, 620];

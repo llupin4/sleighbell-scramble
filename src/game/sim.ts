@@ -63,6 +63,11 @@ export interface Racer {
   /** Race-time when the held item became usable by bots. */
   itemReadyAt: number;
 
+  /** Race time when the target laps were completed; -1 while racing. */
+  finishedAt: number;
+  /** Finishing position among all racers; 0 until finished. */
+  finishPlace: number;
+
   boostUntil: number;
   slowUntil: number;
   shieldUntil: number;
@@ -109,6 +114,7 @@ export type SimEvent =
   | { type: 'bump'; a: number; b: number; force: number }
   | { type: 'lap'; racer: number; laps: number }
   | { type: 'recover'; racer: number }
+  | { type: 'finished'; racer: number; place: number }
   | { type: 'bell' };
 
 export interface RaceResult {
@@ -134,20 +140,27 @@ export class Sim {
   spots: SpotState[] = [];
   events: SimEvent[] = [];
   phase: Phase = 'countdown';
-  /** Race clock counts down from RACE.duration; only runs while racing. */
-  timeLeft = RACE.duration;
-  /** Elapsed race time, used for effect timestamps. */
+  /** Elapsed race time, used for effect timestamps and the HUD clock. */
   time = 0;
   countdownLeft = RACE.countdown;
   results: RaceResult[] = [];
+  /** Laps each racer must complete; the race ends when all of them have. */
+  readonly lapsTarget: number;
 
   private rng: () => number;
   private lastCountdownBeep = -1;
+  private finishedCount = 0;
 
-  constructor(track: Track, configs: RacerConfig[], rng: () => number = Math.random) {
+  constructor(
+    track: Track,
+    configs: RacerConfig[],
+    rng: () => number = Math.random,
+    laps: number = RACE.laps,
+  ) {
     this.track = track;
     this.mode = configs.filter((c) => c.isHuman).length > 1 ? 'coop' : 'solo';
     this.rng = rng;
+    this.lapsTarget = laps;
     this.setupGrid(configs);
     for (const c of track.candySpots) this.spots.push({ kind: 'candy', x: c.x, y: c.y, respawnAt: -1 });
     for (const p of track.presentSpots) this.spots.push({ kind: 'present', x: p.x, y: p.y, respawnAt: -1 });
@@ -218,6 +231,8 @@ export class Sim {
         candy: 0,
         item: null,
         itemReadyAt: 0,
+        finishedAt: -1,
+        finishPlace: 0,
         boostUntil: -1,
         slowUntil: -1,
         shieldUntil: -1,
@@ -252,7 +267,6 @@ export class Sim {
     }
 
     this.time += SIM.dt;
-    this.timeLeft -= SIM.dt;
 
     this.racers.forEach((r, i) => this.stepRacer(r, inputs[i] ?? NO_INPUT));
     this.resolveCollisions();
@@ -260,15 +274,15 @@ export class Sim {
     this.stepPuffs();
     this.updateStandings();
 
-    if (this.timeLeft <= 0) {
-      this.timeLeft = 0;
+    // Lap-based race: the bell falls when the last sled takes the line.
+    if (this.racers.every((r) => r.finishPlace > 0)) {
       this.phase = 'finished';
       this.events.push({ type: 'bell' });
       this.results = this.racers.map((r) => ({
         racerId: r.id,
-        place: r.place,
+        place: r.finishPlace,
         laps: r.laps,
-        points: pointsFor(r.laps, r.place),
+        points: pointsFor(r.laps, r.finishPlace),
         character: r.character,
         isHuman: r.isHuman,
         slot: r.slot,
@@ -285,7 +299,9 @@ export class Sim {
     r.prevHeading = r.heading;
 
     // --- Bot control produces the same StepInput shape as humans. ---
-    if (!r.isHuman) {
+    // A human who has taken the line hands the sled to the bot brain for the
+    // rest of the race, so the field keeps racing after they finish.
+    if (!r.isHuman || r.finishPlace > 0) {
       input = this.botInput(r);
     } else if (this.phase !== 'racing') {
       input = NO_INPUT;
@@ -437,6 +453,11 @@ export class Sim {
       r.sectorsDone = 0;
       r.lastGateS = 0;
       this.events.push({ type: 'lap', racer: r.id, laps: r.laps });
+      if (r.laps >= this.lapsTarget && r.finishPlace === 0) {
+        r.finishedAt = this.time;
+        r.finishPlace = ++this.finishedCount;
+        this.events.push({ type: 'finished', racer: r.id, place: r.finishPlace });
+      }
     } else {
       r.sectorsDone += 1;
       r.lastGateS = g.s;

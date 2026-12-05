@@ -363,3 +363,83 @@ th {
 #toast.show {
   opacity: 1;
 }
+/* Big centre "FINISHED!" callout with the finishing position. Sits above
+   the menu layer but never eats clicks: the race keeps running behind it. */
+.finished {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+  pointer-events: none;
+  z-index: 40;
+}
+
+.finished.hidden {
+  display: none;
+}
+
+.finished .fin-word {
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: 0.28em;
+  color: #f2f4ff;
+  text-shadow: 0 0.15rem 0 #10142c;
+}
+
+.finished .fin-place {
+  font-size: 4.5rem;
+  font-weight: 800;
+  line-height: 1;
+  color: #ffd23f;
+  text-shadow: 0 0.3rem 0 #10142c, 0 0 2rem rgba(255, 210, 63, 0.45);
+}
+
+.finished.pop {
+  animation: fin-pop 0.35s ease-out;
+}
+
+@keyframes fin-pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* Horizontal button row for compact setup screens (race length, conditions
+   actions) so the dialog stays inside a 960x540 viewport without scrolling. */
+.btn-row.inline {
+  flex-direction: row;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 0.375rem;
+}
+
+.btn-row.inline .menu-btn {
+  min-width: 8rem;
+}
+
+/* Tighter rhythm for the conditions dialog: four time buttons plus weather
+   plus race length have to fit a 960x540 viewport without scrolling. */
+.panel.tight {
+  padding: 1rem 1.5rem;
+}
+
+.panel.tight h2 {
+  margin: 0.5rem 0 0.25rem;
+}
+
+.cond-stack {
+  gap: 0.375rem;
+}
+
+.cond-stack .menu-btn {
+  padding: 0.4rem 0.9rem;
+  font-size: 0.8rem;
+}

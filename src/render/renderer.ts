@@ -8,7 +8,6 @@
 
 import { VIEW_W, VIEW_H } from '../game/track';
 import { wx, wz, ws } from './three/convert';
-import { RACE } from '../game/constants';
 import type { Track } from '../game/track';
 import type { Sim, Racer } from '../game/sim';
 import * as THREE from 'three';
@@ -372,14 +371,16 @@ export class Renderer {
     // Boost strip pulse: legible against the snow, strongest contrast stays
     // on the riders and the race decision.
     this.course.boostMat.opacity = 0.55 + 0.35 * Math.sin(now * 8);
-    // The tower is a plain countdown dial: the minute hand makes one turn
-    // per race minute and the hour hand a slow second sweep, so the hands
-    // separate as the two minutes run down and land together on the bell.
-    const elapsed = RACE.duration - sim.timeLeft;
-    const minutes = elapsed / 60;
+    // The tower dial tracks the race leader: the minute hand makes one turn
+    // per lap and the hour hand half a turn over the whole distance, so the
+    // hands separate as the race runs and land together on the bell.
+    let lead = 0;
+    for (const r of sim.racers) {
+      lead = Math.max(lead, r.laps + r.sectorsDone / 4);
+    }
     // Viewed from the south the dial runs clockwise, which is negative z.
-    this.course.clock.minute.rotation.z = -((minutes % 1) * Math.PI * 2);
-    this.course.clock.hour.rotation.z = -((minutes / 2) * Math.PI * 2);
+    this.course.clock.minute.rotation.z = -((lead % 1) * Math.PI * 2);
+    this.course.clock.hour.rotation.z = -(((lead / sim.lapsTarget) * 0.5) * Math.PI * 2);
     // Fixed pickups follow the sim's respawn state. Sim spots are built in
     // track order (candy first, then presents), so indices align.
     const fixedCount = this.track.candySpots.length + this.track.presentSpots.length;

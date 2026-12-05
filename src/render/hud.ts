@@ -108,14 +108,21 @@ export function drawHudBar(
   const bx = x + w / 2 - bw / 2;
   const by = y + 6 * s;
   drawPanel(ctx, bx, by, bw, bh, 9 * s, 'rgba(16, 20, 44, 0.82)', 'rgba(255, 210, 63, 0.4)', 1.5 * s);
-  const urgent = sim.timeLeft <= 10 && sim.phase === 'racing';
+  // Lap-based race: the clock counts up and the sub-line flips to the
+  // finishing position once the sled has taken the line.
   ctx.textAlign = 'center';
   ctx.font = font(800, 20 * s);
-  ctx.fillStyle = urgent ? '#ff6b6b' : '#f2f4ff';
-  ctx.fillText(formatClock(sim.timeLeft), bx + bw / 2, by + 22 * s);
+  ctx.fillStyle = '#f2f4ff';
+  ctx.fillText(formatClock(sim.time), bx + bw / 2, by + 22 * s);
   ctx.font = font(600, 10 * s);
   ctx.fillStyle = '#aab3d9';
-  ctx.fillText(`${ordinal(focus.place)} · LAP ${Math.min(focus.laps + 1, 99)}`, bx + bw / 2, by + 34 * s);
+  ctx.fillText(
+    focus.finishPlace > 0
+      ? `FINISHED · ${ordinal(focus.finishPlace).toUpperCase()}`
+      : `${ordinal(focus.place)} · LAP ${Math.min(focus.laps + 1, 99)}`,
+    bx + bw / 2,
+    by + 34 * s,
+  );
 
   // Top right: the racer's card with a front-facing bust.
   const cs = 46 * s;
@@ -268,7 +275,7 @@ export function drawCountdown(ctx: CanvasRenderingContext2D, w: number, h: numbe
   ctx.textAlign = 'left';
 }
 
-/** TIME'S UP! banner after the bell. */
+/** The bell banner once the last sled takes the line. */
 export function drawBellBanner(ctx: CanvasRenderingContext2D, w: number, h: number, sinceBell: number): void {
   const alpha = Math.min(1, sinceBell * 3);
   const s = hudScale(w, h);
@@ -277,9 +284,9 @@ export function drawBellBanner(ctx: CanvasRenderingContext2D, w: number, h: numb
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ffd23f';
   ctx.font = font(800, 30 * s);
-  ctx.fillText("TIME'S UP!", w / 2, h / 2 - 4 * s);
+  ctx.fillText('THE BELL RINGS!', w / 2, h / 2 - 4 * s);
   ctx.font = font(600, 12 * s);
   ctx.fillStyle = PALETTE.hudText;
-  ctx.fillText('THE BELL RINGS — STANDINGS FROZEN', w / 2, h / 2 + 16 * s);
+  ctx.fillText('STANDINGS FROZEN — RESULTS ON THEIR WAY', w / 2, h / 2 + 16 * s);
   ctx.textAlign = 'left';
 }

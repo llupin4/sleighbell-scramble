@@ -325,6 +325,13 @@ export class AudioBus {
     this.tone(1047, 0.1, 'triangle', 0.22);
   }
 
+  /** A rider took the line: a short rising chime under the finish callout. */
+  finished(): void {
+    this.tone(784, 0.16, 'triangle', 0.2);
+    this.tone(1047, 0.18, 'triangle', 0.2, 0.11);
+    this.tone(1319, 0.26, 'sine', 0.12, 0.22);
+  }
+
   bell(): void {
     // Race bell: layered partials with a long decay, rung when the two
     // minutes are up.

@@ -9,8 +9,10 @@ export const SIM = {
 };
 
 export const RACE = {
-  /** Full race length in seconds. Ship the full 120. */
-  duration: 120,
+  /** Default target laps; about two minutes at clean-lap pace. */
+  laps: 6,
+  /** Lap choices offered on the conditions screen. */
+  lapOptions: [3, 6, 9] as const,
   /** Countdown length before the gun (consumes no race time). */
   countdown: 3,
   racers: 6,
