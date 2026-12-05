@@ -569,7 +569,7 @@ export class Sim {
         this.events.push({ type: 'candy', racer: r.id });
       } else {
         if (r.item) continue; // full slot leaves the present available
-        const item: ItemKind = this.rng() < 0.5 ? 'puff' : 'shield';
+        const item: ItemKind = pickPresent(this.rng);
         r.item = item;
         r.itemReadyAt = this.time + BOT.itemDelay[0] + this.rng() * (BOT.itemDelay[1] - BOT.itemDelay[0]);
         spot.respawnAt = this.time + PRESENT.respawn * this.respawnJitter();
@@ -811,7 +811,49 @@ export class Sim {
     let boost = false;
     let item = false;
     if (r.candy >= CANDY.cost && this.rng() < BOT.boostChance * SIM.dt) boost = true;
-    if (r.item && this.time >= r.itemReadyAt) item = true;
+    if (r.item && this.time >= r.itemReadyAt) item = this.botWantsItem(r);
     return { steer, brake, boost, item };
   }
+
+  /** Each item waits for the moment it pays off: the Sling fires with a
+   *  rival ahead, cookies drop with someone behind, Holly Runners carry a
+   *  snowy line and the bell rings alongside another sled. Puff and shield
+   *  stay on the old "use it when ready" habit. */
+  private botWantsItem(r: Racer): boolean {
+    const proj = this.track.project(r.x, r.y, r.hintIndex);
+    const near = (limit: number, mode: 'ahead' | 'behind' | 'any'): boolean => {
+      const fx = Math.cos(r.heading);
+      const fy = Math.sin(r.heading);
+      for (const o of this.racers) {
+        if (o.id === r.id || o.finishPlace > 0) continue;
+        const dx = o.x - r.x;
+        const dy = o.y - r.y;
+        if (Math.hypot(dx, dy) > limit) continue;
+        const along = dx * fx + dy * fy;
+        if (mode === 'ahead' && along <= 0) continue;
+        if (mode === 'behind' && along > 0) continue;
+        return true;
+      }
+      return false;
+    };
+    switch (r.item) {
+      case 'sling':
+        return near(140, 'ahead'); // a rival inside the lob's reach
+      case 'cookie':
+        return near(COOKIE.behind + 20, 'behind'); // someone into the fan
+      case 'holly':
+        return Math.abs(proj.lat) > HALF_W - 6; // on or nearing deep snow
+      case 'bell':
+        return near(BELL.radius * 0.8, 'any'); // another sled in pulse range
+      default:
+        return true;
+    }
+  }
+}
+
+/** The present pool: all six powerups at equal chance. */
+export const PRESENT_POOL: ItemKind[] = ['puff', 'shield', 'sling', 'cookie', 'holly', 'bell'];
+
+export function pickPresent(rng: () => number): ItemKind {
+  return PRESENT_POOL[Math.floor(rng() * PRESENT_POOL.length) % PRESENT_POOL.length];
 }

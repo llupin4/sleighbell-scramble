@@ -65,21 +65,87 @@ export function drawPanel(
 
 /** The held-item glyph, centred on (cx, cy), about 14*s px tall. */
 function drawItemIcon(ctx: CanvasRenderingContext2D, cx: number, cy: number, item: ItemKind, s = 1): void {
-  if (item === 'puff') {
-    ctx.fillStyle = '#eef3fb';
-    ctx.beginPath();
-    ctx.arc(cx - 2 * s, cy + 1 * s, 3.4 * s, 0, Math.PI * 2);
-    ctx.arc(cx + 2.5 * s, cy - 1 * s, 4 * s, 0, Math.PI * 2);
-    ctx.fill();
-  } else {
-    ctx.fillStyle = '#ffd23f';
-    ctx.beginPath();
-    ctx.arc(cx, cy - 2 * s, 4.4 * s, Math.PI, 0);
-    ctx.lineTo(cx + 4.4 * s, cy + 2 * s);
-    ctx.lineTo(cx, cy + 6 * s);
-    ctx.lineTo(cx - 4.4 * s, cy + 2 * s);
-    ctx.closePath();
-    ctx.fill();
+  switch (item) {
+    case 'puff':
+      ctx.fillStyle = '#eef3fb';
+      ctx.beginPath();
+      ctx.arc(cx - 2 * s, cy + 1 * s, 3.4 * s, 0, Math.PI * 2);
+      ctx.arc(cx + 2.5 * s, cy - 1 * s, 4 * s, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    case 'sling': {
+      // Icy ball on a lob arc, with its ground shadow underneath.
+      ctx.strokeStyle = 'rgba(238,243,251,0.5)';
+      ctx.lineWidth = 1.2 * s;
+      ctx.beginPath();
+      ctx.moveTo(cx - 6 * s, cy + 3 * s);
+      ctx.quadraticCurveTo(cx - 1 * s, cy - 7 * s, cx + 4 * s, cy + 3 * s);
+      ctx.stroke();
+      ctx.fillStyle = '#dfe9f5';
+      ctx.beginPath();
+      ctx.arc(cx + 4 * s, cy + 0.5 * s, 3 * s, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(11,14,29,0.5)';
+      ctx.beginPath();
+      ctx.ellipse(cx + 4 * s, cy + 5.5 * s, 2.6 * s, 1 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+    case 'cookie': {
+      ctx.fillStyle = '#9c6b30';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 5 * s, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f6f1e4';
+      for (const [dx, dy] of [
+        [-1.6, -1],
+        [1.4, -0.4],
+        [-0.2, 1.8],
+      ]) {
+        ctx.beginPath();
+        ctx.arc(cx + dx * s, cy + dy * s, 1 * s, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    }
+    case 'holly': {
+      ctx.fillStyle = '#2f7d32';
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.ellipse(cx + side * 3 * s, cy - 1 * s, 3.4 * s, 1.8 * s, side * 0.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#d23b2e';
+      ctx.beginPath();
+      ctx.arc(cx, cy + 1.5 * s, 1.6 * s, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+    case 'bell': {
+      ctx.fillStyle = '#ffd23f';
+      ctx.beginPath();
+      ctx.arc(cx, cy - 1 * s, 4.2 * s, Math.PI, 0);
+      ctx.lineTo(cx + 5 * s, cy + 3 * s);
+      ctx.lineTo(cx - 5 * s, cy + 3 * s);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#8a6a14';
+      ctx.beginPath();
+      ctx.arc(cx, cy + 4.2 * s, 1.3 * s, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+    case 'shield': {
+      ctx.fillStyle = '#ffd23f';
+      ctx.beginPath();
+      ctx.arc(cx, cy - 2 * s, 4.4 * s, Math.PI, 0);
+      ctx.lineTo(cx + 4.4 * s, cy + 2 * s);
+      ctx.lineTo(cx, cy + 6 * s);
+      ctx.lineTo(cx - 4.4 * s, cy + 2 * s);
+      ctx.closePath();
+      ctx.fill();
+      break;
+    }
   }
 }
 

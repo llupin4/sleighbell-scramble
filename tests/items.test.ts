@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { makeSim, noInputs, stepTimes, mulberry32 } from './helpers';
-import type { Sim } from '../src/game/sim';
+import { PRESENT_POOL, type Sim } from '../src/game/sim';
 import { BOOST, CANDY, PUFF, SHIELD, SLED, DYNAMIC } from '../src/game/constants';
 import { HALF_W } from '../src/game/track';
 
@@ -179,7 +179,7 @@ describe('presents, puffs and shields', () => {
     r.vy = 0;
     r.hintIndex = -1;
     sim.step(noInputs(sim));
-    expect(r.item === 'puff' || r.item === 'shield').toBe(true);
+    expect(PRESENT_POOL).toContain(r.item);
     expect(spot.respawnAt).toBeGreaterThan(sim.time);
 
     // Full slot: the present stays put.

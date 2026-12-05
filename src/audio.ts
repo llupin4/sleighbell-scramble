@@ -124,6 +124,29 @@ export class AudioBus {
     this.tone(990, 0.2, 'sine', 0.25, 0.1);
   }
 
+  /** Snowball Sling: the lob leaving the hand. */
+  slingWhoosh(): void {
+    this.noiseBurst(0.22, 0.12, 'bandpass', 900, 300, 0, 1.5);
+  }
+
+  /** Cookie Tin: biscuits landing on snow. */
+  cookieCrunch(): void {
+    this.noiseBurst(0.1, 0.14, 'lowpass', 1400, 300);
+    this.noiseBurst(0.08, 0.1, 'lowpass', 900, 200, 0.09);
+  }
+
+  /** Holly Runners: a soft chime as the leaves lash on. */
+  hollyChime(): void {
+    this.tone(523.25, 0.14, 'triangle', 0.1);
+    this.tone(659.25, 0.18, 'triangle', 0.1, 0.08);
+  }
+
+  /** Dinner Bell: the pulse leaving the sled. */
+  bellDing(): void {
+    this.tone(880, 0.3, 'triangle', 0.12);
+    this.tone(1320, 0.22, 'sine', 0.06, 0.02);
+  }
+
   /** The short jingle that marks Holly Runners letting go of the snow. */
   hollyJingle(): void {
     this.tone(659.25, 0.12, 'triangle', 0.12);
