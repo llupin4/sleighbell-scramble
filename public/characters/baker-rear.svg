@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 96 96">
+  <!-- Gingerbread Baker, pure rear view. Same sled, design space (96x96)
+       and runner contact at y=92 as Juniper's rear. -->
+  <g stroke="#3a2440" stroke-linecap="round" stroke-linejoin="round">
+
+    <!-- Broad shadow shapes. -->
+    <g stroke="none" fill="#141028" opacity="0.38">
+      <ellipse cx="48" cy="90" rx="21" ry="5"/>
+      <ellipse cx="48" cy="80" rx="11" ry="4.5"/>
+    </g>
+
+    <!-- Runner ends from behind: brass stubs, tips curling away. -->
+    <path d="M34 90 L34 84 Q34 80 30 79" fill="none" stroke="#3a2440" stroke-width="4.4"/>
+    <path d="M34 90 L34 84 Q34 80 30 79" fill="none" stroke="#c99a3c" stroke-width="2.4"/>
+    <path d="M62 90 L62 84 Q62 80 66 79" fill="none" stroke="#3a2440" stroke-width="4.4"/>
+    <path d="M62 90 L62 84 Q62 80 66 79" fill="none" stroke="#c99a3c" stroke-width="2.4"/>
+
+    <!-- Hull transom from behind. -->
+    <path d="M34 82 Q31 74 36 69 L60 69 Q65 74 62 82 Q48 87 34 82 Z"
+          fill="#8a5a33" stroke-width="2"/>
+    <path d="M36 69 L60 69" fill="none" stroke="#a9744a" stroke-width="2"/>
+
+    <!-- Seat backrest plank behind the rider. -->
+    <path d="M42 60 L54 60 L55 70 L41 70 Z" fill="#4a2d18" stroke-width="1.6"/>
+
+    <!-- Cookie body with icing zigzag collar and hem. -->
+    <path d="M40 68 Q38 57 42 50 Q48 47 54 50 Q58 57 56 68 Q48 72 40 68 Z"
+          fill="#c07a30" stroke-width="2"/>
+    <path d="M48 70 Q54 66 55 58 Q56 51 52 49 Q57 53 57 60 Q57 66 52 70 Z"
+          fill="#a06423" stroke="none"/>
+    <path d="M42 49 L45 51.5 L48 49 L51 51.5 L54 49" fill="none" stroke="#fff4e0" stroke-width="2"/>
+    <path d="M42 66 L45 68 L48 66 L51 68 L54 66" fill="none" stroke="#fff4e0" stroke-width="1.8"/>
+
+    <!-- Arms out to the sides with icing cuffs. -->
+    <path d="M41 53 Q35 53 31 56" fill="none" stroke="#3a2440" stroke-width="4"/>
+    <path d="M41 53 Q35 53 31 56" fill="none" stroke="#c07a30" stroke-width="2"/>
+    <path d="M34 53 L34 57" stroke="#fff4e0" stroke-width="2.2"/>
+    <circle cx="30" cy="56.5" r="2.4" fill="#8a5a33" stroke-width="1.4"/>
+    <path d="M55 53 Q61 53 65 56" fill="none" stroke="#3a2440" stroke-width="4"/>
+    <path d="M55 53 Q61 53 65 56" fill="none" stroke="#c07a30" stroke-width="2"/>
+    <path d="M62 53 L62 57" stroke="#fff4e0" stroke-width="2.2"/>
+    <circle cx="66" cy="56.5" r="2.4" fill="#8a5a33" stroke-width="1.4"/>
+
+    <!-- Head from behind: cookie brown, icing zigzag crown. -->
+    <circle cx="48" cy="36" r="6.5" fill="#c07a30" stroke-width="2"/>
+    <path d="M42.5 32 L45 29.5 L48 32 L51 29.5 L53.5 32" fill="none" stroke="#fff4e0" stroke-width="1.8"/>
+  </g>
+</svg>
