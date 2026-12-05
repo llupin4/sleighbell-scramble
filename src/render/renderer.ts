@@ -14,6 +14,11 @@ export interface DrawState {
   now: number;
   /** Seconds since the bell, for the midnight banner. */
   sinceBell: number | null;
+  /**
+   * Render interpolation: fraction (0..1) of one sim step into the current
+   * step, so the sleds move smoothly between fixed 1/60 s sim ticks.
+   */
+  alpha: number;
 }
 
 const SPLIT_GAP = 2;
@@ -79,7 +84,7 @@ export class Renderer {
       ctx.beginPath();
       ctx.rect(0, 0, vw, VIEW_H);
       ctx.clip();
-      view.draw(ctx, sim, racer, state.now, 1 / 60);
+      view.draw(ctx, sim, racer, state.now, 1 / 60, state.alpha);
       ctx.restore();
     });
 

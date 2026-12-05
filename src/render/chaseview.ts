@@ -25,6 +25,22 @@ interface Sprite {
   draw: () => void;
 }
 
+/**
+ * Interpolated copy of a racer for rendering. The sim advances in discrete
+ * 1/60 s steps; without this the sled would render on step boundaries and
+ * judder against the smoothly-moving camera. alpha is the accumulator
+ * residual (0..1); recovery teleports pin prev = current, so they never smear.
+ */
+function interp(r: Racer, alpha: number): Racer {
+  if (alpha >= 1) return r;
+  return {
+    ...r,
+    x: r.prevX + (r.x - r.prevX) * alpha,
+    y: r.prevY + (r.y - r.prevY) * alpha,
+    heading: r.prevHeading + shortestAngleDiff(r.prevHeading, r.heading) * alpha,
+  };
+}
+
 function ordinal(n: number): string {
   const s = n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th';
   return `${n}${s}`;
@@ -52,19 +68,20 @@ export class ChaseView {
     this.cam.resize(vw, vh);
   }
 
-  draw(ctx: CanvasRenderingContext2D, sim: Sim, focus: Racer, now: number, dt: number): void {
+  draw(ctx: CanvasRenderingContext2D, sim: Sim, rawFocus: Racer, now: number, dt: number, alpha = 1): void {
     if (sim !== this.lastSim) {
       // New race: re-seed the camera instead of gliding from the old one.
       this.lastSim = sim;
       this.cam.resize(this.vw, this.vh);
-      this.cam.update(this.track, focus, 0);
+      this.cam.update(this.track, rawFocus, 0);
     }
+    const focus = interp(rawFocus, alpha);
     this.cam.update(this.track, focus, dt);
 
     this.drawBackdrop(ctx);
     this.drawPond(ctx);
     this.drawRoad(ctx, now);
-    this.drawSprites(ctx, sim, focus, now);
+    this.drawSprites(ctx, sim, focus, now, alpha);
     this.drawFocus(ctx, sim, focus, now);
     this.drawHud(ctx, sim, focus);
   }
@@ -214,7 +231,7 @@ export class ChaseView {
 
   // ---- sprites ---------------------------------------------------------------
 
-  private drawSprites(ctx: CanvasRenderingContext2D, sim: Sim, focus: Racer, now: number): void {
+  private drawSprites(ctx: CanvasRenderingContext2D, sim: Sim, focus: Racer, now: number, alpha: number): void {
     const t = this.track;
     const list: Sprite[] = [];
     const at = (s: number, lat: number, fn: (p: Projected) => void) => {
@@ -240,9 +257,10 @@ export class ChaseView {
       if (p) list.push({ fwd: p.fwd, draw: () => drawPuffCloud(ctx, p, sim.time - puff.bornAt) });
     }
     for (const r of sim.racers) {
-      if (r === focus) continue;
-      const p = this.cam.project(t, r.x, r.y);
-      if (p) list.push({ fwd: p.fwd, draw: () => drawRacer3d(ctx, r, sim, p, now) });
+      if (r.id === focus.id) continue;
+      const rr = interp(r, alpha);
+      const p = this.cam.project(t, rr.x, rr.y);
+      if (p) list.push({ fwd: p.fwd, draw: () => drawRacer3d(ctx, rr, sim, p, now) });
     }
 
     list.sort((a, b) => b.fwd - a.fwd); // far to near
@@ -391,21 +409,24 @@ function drawFocusSprite(
     ctx.arc(0, -h * 0.42, h * 0.6, 0, Math.PI * 2);
     ctx.stroke();
   }
-  // P-slot pennant so the player finds their own sled instantly.
+  // P-slot pennant so the player finds their own sled instantly. Mounted on
+  // the sled's stern so it rides with the deck instead of floating beside it.
   const color = P_COLORS[r.slot] ?? P_COLORS[0];
-  const px = h * 0.42;
-  const py = -h * 1.12;
+  // Deck spans ±h*0.62*0.34; mount just inside the right edge.
+  const px = h * 0.19;
+  const base = -h * 0.22; // deck top
+  const tipY = -h * 1.02;
   ctx.strokeStyle = '#3a3f55';
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(px, py + h * 0.28);
-  ctx.lineTo(px, py);
+  ctx.moveTo(px, base);
+  ctx.lineTo(px, tipY);
   ctx.stroke();
   ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.moveTo(px, py);
-  ctx.lineTo(px + h * 0.34 + Math.sin(now * 5) * 1, py + h * 0.1);
-  ctx.lineTo(px, py + h * 0.2);
+  ctx.moveTo(px, tipY);
+  ctx.lineTo(px + h * 0.3 + Math.sin(now * 5) * 1, tipY + h * 0.08);
+  ctx.lineTo(px, tipY + h * 0.16);
   ctx.closePath();
   ctx.fill();
 }

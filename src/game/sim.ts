@@ -43,6 +43,12 @@ export interface Racer {
   heading: number;
   hintIndex: number;
 
+  /** State before the latest step; the renderer lerps toward the current
+   *  state by the accumulator residual so motion is smooth between steps. */
+  prevX: number;
+  prevY: number;
+  prevHeading: number;
+
   laps: number;
   /** Number of sector gates cleared this lap (0..3). */
   sectorsDone: number;
@@ -165,6 +171,9 @@ export class Sim {
         vy: 0,
         heading: Math.atan2(sm.ty, sm.tx),
         hintIndex: -1,
+        prevX: sm.x + sm.nx * lat,
+        prevY: sm.y + sm.ny * lat,
+        prevHeading: Math.atan2(sm.ty, sm.tx),
         laps: 0,
         sectorsDone: 0,
         lastGateS: s,
@@ -231,6 +240,11 @@ export class Sim {
 
   private stepRacer(r: Racer, input: StepInput): void {
     const t = this.track;
+
+    // Snapshot for render interpolation, before anything moves.
+    r.prevX = r.x;
+    r.prevY = r.y;
+    r.prevHeading = r.heading;
 
     // --- Bot control produces the same StepInput shape as humans. ---
     if (!r.isHuman) {
@@ -419,6 +433,10 @@ export class Sim {
     r.vy = 0;
     r.stuckTime = 0;
     r.hintIndex = -1;
+    // A teleport must not smear across the frame: pin the interpolation.
+    r.prevX = r.x;
+    r.prevY = r.y;
+    r.prevHeading = r.heading;
     this.events.push({ type: 'recover', racer: r.id });
   }
 

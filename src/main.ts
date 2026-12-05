@@ -204,7 +204,12 @@ class Game {
       this.input.consumePresses();
     }
 
-    if (sim) this.renderer.draw(sim, { now, sinceBell: this.sinceBell });
+    if (sim) {
+      // Residual of the fixed-step accumulator: how far into the next step
+      // we are. Feeds render interpolation so motion is smooth between ticks.
+      const alpha = this.paused || sim.phase === 'countdown' ? 1 : Math.min(1, this.acc / SIM.dt);
+      this.renderer.draw(sim, { now, sinceBell: this.sinceBell, alpha });
+    }
   };
 
   private buildInputs(
