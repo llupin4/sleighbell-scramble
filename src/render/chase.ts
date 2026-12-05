@@ -85,7 +85,9 @@ export class ChaseCam {
 
   /** Target camera state that follows a racer position. */
   target(track: Track, x: number, y: number): { s: number; lat: number; yaw: number } {
-    const proj = track.project(x, y);
+    // projectFine keeps s continuous; the quantised project() would make
+    // the camera crawl-then-lurch once per ~2px centreline sample.
+    const proj = track.projectFine(x, y);
     const s = proj.s - CHASE.camBack;
     const sm = track.sampleAt(s);
     return { s, lat: proj.lat, yaw: Math.atan2(sm.ty, sm.tx) };
@@ -121,10 +123,10 @@ export class ChaseCam {
 
   /** World camera position from the current state. */
   camPos(track: Track): { x: number; y: number } {
-    const sm = track.sampleAt(this.state.s);
+    const f = track.frameAt(this.state.s);
     return {
-      x: sm.x + sm.nx * this.state.lat,
-      y: sm.y + sm.ny * this.state.lat,
+      x: f.x + f.nx * this.state.lat,
+      y: f.y + f.ny * this.state.lat,
     };
   }
 
@@ -147,8 +149,8 @@ export class ChaseCam {
 
   /** Project a point at an arc offset ahead of the camera, with a lateral shift. */
   projectAhead(track: Track, ahead: number, lat: number): Projected | null {
-    const sm = track.sampleAt(this.state.s + ahead);
-    return this.project(track, sm.x + sm.nx * lat, sm.y + sm.ny * lat);
+    const f = track.frameAt(this.state.s + ahead);
+    return this.project(track, f.x + f.nx * lat, f.y + f.ny * lat);
   }
 }
 

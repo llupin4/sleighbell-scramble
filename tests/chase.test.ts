@@ -134,6 +134,32 @@ describe('chase camera state', () => {
     expect(cam.state.lat).toBeCloseTo(0, 5);
   });
 
+  it('advances the camera arc smoothly, not in sample-grid jumps', () => {
+    // Regression: project() snaps to the ~2px centreline sample grid, which
+    // made the camera crawl-then-lurch (visible as world flicker) while the
+    // interpolated sled glided. target() must use the fine projection.
+    const cam = new ChaseCam(640, 360);
+    const r = { x: 0, y: 0 };
+    const p0 = track.frameAt(100);
+    r.x = p0.x; r.y = p0.y;
+    cam.update(track, r, 0);
+    const step = 0.9; // roughly one frame of sled travel at 60 fps
+    const deltas: number[] = [];
+    let prev = cam.state.s;
+    for (let i = 0; i < 30; i++) {
+      // frameAt (not sampleAt) keeps the test positions off the sample grid.
+      const p = track.frameAt(100 + step * (i + 1));
+      r.x = p.x; r.y = p.y;
+      cam.update(track, r, SIM.dt);
+      deltas.push(Math.abs(track.delta(prev, cam.state.s)));
+      prev = cam.state.s;
+    }
+    const stalled = deltas.filter((d) => d < step * 0.5).length;
+    const lurching = deltas.filter((d) => d > step * 1.6).length;
+    expect(stalled).toBe(0); // no frame where the camera barely moved
+    expect(lurching).toBe(0); // no frame where it jumped multiple samples
+  });
+
   it('smooths lateral drift instead of tracking it instantly', () => {
     const cam = new ChaseCam(640, 360);
     const sm = track.sampleAt(100);

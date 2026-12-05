@@ -178,6 +178,19 @@ full log in `captures/browser/result.json`):
 - **Zero console errors, warnings or page errors** across the whole run.
 - Still unverified in-browser: two-player split-screen session, tab-switch
   pause, finish/results/rematch/Highscores flow, frame-time medians/p95.
+
+### Camera arc stutter fix (found by frame-diff probe)
+
+A player-reported flicker was measured, not guessed: consecutive-frame
+pixel diffs (`captures/flicker-probe.cjs`) showed periodic 9–26 % whole-scene
+spikes while the sled itself moved smoothly. Cause: `Track.project()` returns
+the arc position of the nearest ~2 px centreline sample, so the chase camera
+crawled then lurched once per sample. Fix: added `Track.projectFine()` /
+`Track.frameAt()` (segment-interpolated position and normal) and switched the
+camera, road rings and track-anchored sprites to them; the sim keeps the
+quantised `project()` for lap/gate logic. After the fix the frame-diff probes
+show a flat ~1.7–2 % baseline with no periodic spikes, and a regression test
+(`tests/chase.test.ts`) asserts no stalled or lurching camera step.
 - **llama-server timing table** (median/peak decode, prefill rates, cache
   hits): the session has no access to the server log; cells stay open for the
   operator. Harness facts available from the environment: Pi on

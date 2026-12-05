@@ -141,7 +141,9 @@ export class ChaseView {
     }
     const crosses: Cross[] = [];
     for (let d = CHASE.drawDist; d >= CHASE.near; d -= CHASE.roadStep) {
-      const sm = t.sampleAt(this.cam.state.s + d);
+      // frameAt (not sampleAt): the rings must glide with the camera,
+      // not snap to the ~2px centreline sample grid.
+      const sm = t.frameAt(this.cam.state.s + d);
       const ws = ((this.cam.state.s + d) % L + L) % L;
       const at = (lat: number) =>
         this.cam.project(t, sm.x + sm.nx * lat, sm.y + sm.ny * lat);
@@ -235,7 +237,7 @@ export class ChaseView {
     const t = this.track;
     const list: Sprite[] = [];
     const at = (s: number, lat: number, fn: (p: Projected) => void) => {
-      const sm = t.sampleAt(s);
+      const sm = t.frameAt(s);
       const p = this.cam.project(t, sm.x + sm.nx * lat, sm.y + sm.ny * lat);
       if (p) list.push({ fwd: p.fwd, draw: () => fn(p) });
     };
