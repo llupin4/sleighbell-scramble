@@ -8,6 +8,6 @@
 - [x] Make the peppermints and powerups slightly smaller
 - [x] Add random spawn locations for the peppermints and powerups, at most 2-3 powerups and 6-10 peppermints
 - [x] On the main menu lets show the game being played behind it (AI sledders only) maybe with a camera that slowly sweeps around the course or focuses on different sledders? random time/weather for this
-- [ ] Rebalance race scoring so both laps and finishing position matter. Award 100 points per completed lap, plus a finish bonus of 400 / 250 / 150 / 90 / 50 / 20 for 1st through 6th. Show lap points and finish bonus separately on the results screen.
-- [ ] Fix the NaN in the results. A six-racer finish should show exactly six racers, each with a numeric score. Verify that a six-lap finish produces 1,000 / 850 / 750 / 690 / 650 / 620.
-- [ ] Add a very Christmas themed and cheerful song on the win screen
+- [x] Rebalance race scoring so both laps and finishing position matter. Award 100 points per completed lap, plus a finish bonus of 400 / 250 / 150 / 90 / 50 / 20 for 1st through 6th. Show lap points and finish bonus separately on the results screen.
+- [x] Fix the NaN in the results. A six-racer finish should show exactly six racers, each with a numeric score. Verify that a six-lap finish produces 1,000 / 850 / 750 / 690 / 650 / 620.
+- [x] Add a very Christmas themed and cheerful song on the win screen
