@@ -24,11 +24,11 @@
     <path d="M42 60 L54 60 L55 70 L41 70 Z" fill="#4a2d18" stroke-width="1.6"/>
 
     <!-- Rider back: pink coat, cream collar and hem. -->
-    <path d="M39 68 Q37 56 41 48 Q48 44 55 48 Q59 56 57 68 Q48 72 39 68 Z"
+    <!-- Broad shoulders meeting the head; cream fur hem only. -->
+    <path d="M38 68 Q35 57 39 49 Q48 39 57 49 Q61 57 58 68 Q48 72 38 68 Z"
           fill="#c25a8a" stroke-width="2"/>
-    <path d="M48 45 Q55 48 57 56 Q58 63 57 68 Q53 70 48 70 Q53 66 53 56 Q53 49 48 45 Z"
+    <path d="M48 40 Q56 44 58 53 Q59 61 58 68 Q54 70 48 70 Q54 66 54 55 Q54 46 48 40 Z"
           fill="#a34872" stroke="none"/>
-    <path d="M42 47 Q48 50 54 47" fill="none" stroke="#f5e6ee" stroke-width="3"/>
     <path d="M41 66 Q48 69 55 66" fill="none" stroke="#f5e6ee" stroke-width="2.6"/>
 
     <!-- Head from behind: cream hair, centred bun, pink headband. -->

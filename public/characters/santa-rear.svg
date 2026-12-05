@@ -24,24 +24,23 @@
     <path d="M42 60 L54 60 L55 70 L41 70 Z" fill="#4a2d18" stroke-width="1.6"/>
 
     <!-- Rider back: red coat, white fur hem. -->
-    <path d="M39 68 Q37 56 41 48 Q48 44 55 48 Q59 56 57 68 Q48 72 39 68 Z"
+    <!-- Fat round coat; shoulders meet the head. -->
+    <path d="M38 68 Q35 56 39 48 Q48 39 57 48 Q61 56 58 68 Q48 72 38 68 Z"
           fill="#d63c3c" stroke-width="2"/>
-    <path d="M48 45 Q55 48 57 56 Q58 63 57 68 Q53 70 48 70 Q53 66 53 56 Q53 49 48 45 Z"
+    <path d="M48 43 Q56 46 58 54 Q59 62 58 68 Q54 70 48 70 Q54 66 54 56 Q54 48 48 43 Z"
           fill="#b02e2e" stroke="none"/>
     <path d="M41 66 Q48 69 55 66" fill="none" stroke="#ffffff" stroke-width="2.6"/>
 
-    <!-- Arms out to the sides, white mittens. -->
-    <path d="M41 52 Q35 52 31 55" fill="none" stroke="#3a2440" stroke-width="4"/>
-    <path d="M41 52 Q35 52 31 55" fill="none" stroke="#d63c3c" stroke-width="2"/>
-    <circle cx="30" cy="55.5" r="2.8" fill="#ffffff" stroke-width="1.5"/>
-    <path d="M55 52 Q61 52 65 55" fill="none" stroke="#3a2440" stroke-width="4"/>
-    <path d="M55 52 Q61 52 65 55" fill="none" stroke="#b02e2e" stroke-width="2"/>
-    <circle cx="66" cy="55.5" r="2.8" fill="#ffffff" stroke-width="1.5"/>
+    <!-- Arms hidden behind the belly: little mitten nubs at the sides. -->
+    <circle cx="38" cy="54" r="2.4" fill="#ffffff" stroke-width="1.5"/>
+    <circle cx="58" cy="54" r="2.4" fill="#ffffff" stroke-width="1.5"/>
 
     <!-- Head from behind: red hat, white brim band, pom streaming left,
          beard just showing past the shoulders. -->
+    <!-- Big beard wraps the head: white fluff over the shoulders. -->
+    <circle cx="41.5" cy="39.5" r="2.8" fill="#ffffff" stroke-width="1.5"/>
+    <circle cx="54.5" cy="39.5" r="2.8" fill="#ffffff" stroke-width="1.5"/>
     <circle cx="48" cy="36" r="6.5" fill="#d63c3c" stroke-width="2"/>
-    <path d="M42 38.5 Q48 41.5 54 38.5" fill="none" stroke="#ffffff" stroke-width="2.6"/>
     <path d="M41 33 Q42 26 48 26 Q54 26 55 33 Q48 30 41 33 Z"
           fill="#d63c3c" stroke-width="1.8"/>
     <path d="M41.5 32.5 Q48 29.5 54.5 32.5" fill="none" stroke="#ffffff" stroke-width="2.2"/>

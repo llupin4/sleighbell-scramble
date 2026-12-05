@@ -33,21 +33,16 @@
 
     <!-- Mrs. Claus: rounder coat, seated a touch more upright than the
          reindeer but still braced for the bend. -->
-    <path d="M45 67 Q38 59 39 49 Q40 41 47 41 Q54 42 55 51 Q55 61 52 67 Q48 70 45 67 Z"
+    <!-- Broad shoulders rising to meet the head; cream fur hem only, so the
+         cream head sits on pink instead of across a cream band. -->
+    <path d="M42 68 Q36 60 38 50 Q39 41 48 41 Q57 41 58 50 Q60 60 54 68 Q48 71 42 68 Z"
           fill="#c25a8a" stroke-width="2"/>
-    <path d="M48 68 Q52 64 54 56 Q55 47 49 42 Q53 48 52 57 Q51 64 47 68 Z"
+    <path d="M49 69 Q55 64 57 55 Q58 46 50 41 Q56 47 55 56 Q54 64 48 69 Z"
           fill="#a34872" stroke="none"/>
-    <!-- Cream fur trim: collar and hem. -->
-    <path d="M41 46 Q47 49 52 46" fill="none" stroke="#f5e6ee" stroke-width="3"/>
     <path d="M44 66 Q48 68 52 66" fill="none" stroke="#f5e6ee" stroke-width="2.6"/>
-    <!-- Far arm and mitten resting on the nose rail. -->
-    <path d="M41 50 Q34 49 29 51" fill="none" stroke="#3a2440" stroke-width="4"/>
-    <path d="M41 50 Q34 49 29 51" fill="none" stroke="#a34872" stroke-width="2"/>
-    <circle cx="28" cy="51.5" r="2.6" fill="#f5e6ee" stroke-width="1.5"/>
-    <!-- Near arm and mitten. -->
-    <path d="M45 53 Q38 54 33 57" fill="none" stroke="#3a2440" stroke-width="4"/>
-    <path d="M45 53 Q38 54 33 57" fill="none" stroke="#c25a8a" stroke-width="2"/>
-    <circle cx="32" cy="57.5" r="2.6" fill="#e8d3de" stroke-width="1.5"/>
+    <!-- From behind the arms are hidden: little mitten nubs at the sides. -->
+    <circle cx="37" cy="54" r="2.3" fill="#f5e6ee" stroke-width="1.5"/>
+    <circle cx="58" cy="54" r="2.3" fill="#e8d3de" stroke-width="1.5"/>
 
     <!-- Head from behind: cream hair, bun on the crown, pink headband. -->
     <circle cx="43" cy="35" r="6.5" fill="#f5e6ee" stroke-width="2"/>

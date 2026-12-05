@@ -20,25 +20,22 @@
     <path d="M36 85 L60 85" fill="none" stroke="#8a5a33" stroke-width="3.8"/>
 
     <!-- Rider front: pink coat, cream collar, hem. -->
-    <path d="M40 66 Q38 54 43 47 Q48 44 53 47 Q58 54 56 66 Q48 70 40 66 Z"
+    <!-- Broad shoulders meeting the head; cream fur hem only. -->
+    <path d="M38 66 Q36 54 42 46 Q48 40 54 46 Q60 54 58 66 Q48 70 38 66 Z"
           fill="#c25a8a" stroke-width="2"/>
-    <path d="M48 45 Q53 47 56 54 Q57 61 56 66 Q52 68 48 68 Q52 64 52 55 Q52 49 48 45 Z"
+    <path d="M48 41 Q55 44 58 52 Q59 60 58 66 Q53 68 48 68 Q53 64 53 54 Q53 46 48 41 Z"
           fill="#a34872" stroke="none"/>
-    <path d="M42 47 Q48 50 54 47" fill="none" stroke="#f5e6ee" stroke-width="3"/>
     <path d="M42 63 Q48 66 54 63" fill="none" stroke="#f5e6ee" stroke-width="2.4"/>
 
-    <!-- Arms down to mittens gripping the rail. -->
-    <path d="M42 52 Q39 58 40 63" fill="none" stroke="#3a2440" stroke-width="4"/>
-    <path d="M42 52 Q39 58 40 63" fill="none" stroke="#a34872" stroke-width="2"/>
-    <path d="M54 52 Q57 58 56 63" fill="none" stroke="#3a2440" stroke-width="4"/>
-    <path d="M54 52 Q57 58 56 63" fill="none" stroke="#c25a8a" stroke-width="2"/>
+    <!-- From the front the arms hug the body: little mitten nubs grip the
+         rail's sides. -->
 
-    <!-- Nose rail arch in front of the chest, mittens on top of it. -->
+    <!-- Nose rail arch in front of the chest. -->
     <path d="M38 76 Q37 59 48 56 Q59 59 58 76" fill="none" stroke="#3a2440" stroke-width="5.6"/>
     <path d="M38 76 Q37 59 48 56 Q59 59 58 76" fill="none" stroke="#c98d54" stroke-width="3.6"/>
     <path d="M41 71 Q40 62 46 58" fill="none" stroke="#e0b183" stroke-width="1.4"/>
-    <circle cx="39.5" cy="65" r="2.6" fill="#f5e6ee" stroke-width="1.5"/>
-    <circle cx="56.5" cy="65" r="2.6" fill="#e8d3de" stroke-width="1.5"/>
+    <circle cx="37" cy="63" r="2.3" fill="#f5e6ee" stroke-width="1.5"/>
+    <circle cx="59" cy="63" r="2.3" fill="#e8d3de" stroke-width="1.5"/>
 
     <!-- Head facing the viewer: skin tone, eyes, rosy cheeks, small smile,
          cream hair with centred bun and pink headband. -->

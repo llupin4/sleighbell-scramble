@@ -28,9 +28,10 @@
     <path d="M52 74 L52 84 M40 71 L40 80" stroke-width="2.2"/>
 
     <!-- Rider in profile: red coat, white fur hem, braced for the bend. -->
-    <path d="M46 67 Q40 59 41 49 Q42 41 48 41 Q54 43 53 53 Q52 62 50 67 Q48 69 46 67 Z"
+    <!-- Fat profile: belly proud at the front, shoulders meet the head. -->
+    <path d="M46 68 Q37 61 39 50 Q40 40 48 40 Q55 42 54 52 Q53 62 50 68 Q48 70 46 68 Z"
           fill="#d63c3c" stroke-width="2"/>
-    <path d="M48 68 Q51 63 53 55 Q54 46 48 42 Q52 48 51 57 Q50 64 47 68 Z"
+    <path d="M48 69 Q52 63 54 55 Q55 46 48 41 Q53 47 52 56 Q51 64 47 69 Z"
           fill="#b02e2e" stroke="none"/>
     <path d="M45 65 Q48 67 51 65" fill="none" stroke="#ffffff" stroke-width="2.4"/>
 
@@ -39,9 +40,9 @@
     <path d="M43 51 Q37 51 33 52" fill="none" stroke="#d63c3c" stroke-width="2"/>
     <circle cx="32" cy="52.5" r="2.8" fill="#ffffff" stroke-width="1.5"/>
 
-    <!-- Head in profile: beard at the chin, red hat with white brim, pom
-         streaming screen-left. -->
-    <path d="M40 36 Q39 42 44 43 Q48 43 49 40 Q44 41 40 36 Z"
+    <!-- Head in profile: big beard down the chest, red hat with white brim,
+         pom streaming screen-left. -->
+    <path d="M39 34 Q37 44 44 45 Q49 45 50 40 Q44 42 39 34 Z"
           fill="#ffffff" stroke-width="1.6"/>
     <circle cx="45" cy="34" r="6" fill="#f2d5b8" stroke-width="2"/>
     <circle cx="42.5" cy="33.5" r="1" fill="#3a2440" stroke="none"/>
