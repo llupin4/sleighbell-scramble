@@ -1,5 +1,5 @@
 # Working on Sleighbell Scramble
-Read GAME_DESIGN.md for controls, race rules and release scope. Inspect the tree and existing scripts first. Preserve the user’s changes. For an empty repo use TypeScript, Vite, Canvas 2D for racing and HTML for menus. Provide dev, test and build commands. Bundle assets locally and support static hosting under a subdirectory.
+Read docs/GAME_DESIGN.md for controls, race rules and release scope. Inspect the tree and existing scripts first. Preserve the user’s changes. For an empty repo use TypeScript, Vite, Canvas 2D for racing and HTML for menus. Provide dev, test and build commands. Bundle assets locally and support static hosting under a subdirectory.
 
 ## Implementation
 - Prove one sled on the real pond bend before building the menus or decorating the whole course. Then finish a timed race with bots, add items and P2, and integrate the roster, results and score history.
