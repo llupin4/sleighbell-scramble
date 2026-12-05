@@ -376,9 +376,13 @@ export class Ui {
     txt(panel, 'p', null,
       'Implementation: unsloth/Qwen4-35B-A3B-GGUF (UD-Q4_K_XL) via Pi on llama-server.');
     txt(panel, 'p', null, 'Third-party assets: none — every sprite, sound and drift is generated in code.');
+    // Quoted from SCORE so the copy cannot drift from the rules again.
     txt(panel, 'p', 'scoring-rule',
-      'Scoring: 1,000 points per completed lap, plus 600 for first, 350 for second, 200 for third. ' +
-      'A lap needs every sector gate in order, then a forward crossing of the finish line.');
+      `Scoring: ${SCORE.perLap} points for every completed lap, plus a finish bonus of ` +
+      `${SCORE.placeBonus.join(', ')} for first through sixth place. A lap needs every ` +
+      'sector gate in order, then a forward crossing of the finish line. Results list lap ' +
+      'points and finish bonus in separate columns. The highscore list sorts by points ' +
+      'first, then by place, then by earlier entry.');
     const btns = el('div', 'btn-row');
     panel.appendChild(btns);
     button(btns, 'Back', () => this.cb.onBack());
