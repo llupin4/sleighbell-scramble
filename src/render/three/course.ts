@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { Track, HALF_W, BANK, type FeatureSpot } from '../../game/track';
 import { wx, wz, ws } from './convert';
+import { makePickupCanvas } from './pickupart';
 
 /** Deterministic rng, same generator the old chase world used. */
 function seededRng(seed: number): () => number {
@@ -185,41 +186,36 @@ function makeTree(
   return g;
 }
 
-/** Peppermint disc: white cylinder, red rim ring, three red stripe bars. */
-function makePeppermint(): THREE.Group {
-  const g = new THREE.Group();
-  const white = new THREE.MeshLambertMaterial({ color: 0xffffff });
-  const red = new THREE.MeshLambertMaterial({ color: COLORS.candyRed });
-  // Keep the disc small: at sled scale a big standing coin reads as a wheel.
-  const disc = new THREE.Mesh(new THREE.CylinderGeometry(ws(3.1), ws(3.1), ws(1.1), 18), white);
-  disc.rotation.x = Math.PI / 2; // stand the coin up, faces along ±z
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(ws(3.1), ws(0.5), 6, 18), red);
-  g.add(disc, rim);
-  for (let i = 0; i < 3; i++) {
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(ws(5.6), ws(1.0), ws(1.3)), red);
-    bar.rotation.z = (i * Math.PI) / 3;
-    g.add(bar);
+/**
+ * One pickup as a flat 2D projection on a billboard plane, the same way the
+ * racers are illustrated frames. Headless (no DOM) the texture is skipped
+ * and the plane falls back to its solid colour.
+ */
+function makePickupSprite(kind: 'candy' | 'present'): THREE.Mesh {
+  const canvas = makePickupCanvas(kind);
+  const mat = new THREE.MeshBasicMaterial({
+    color: canvas ? 0xffffff : (kind === 'candy' ? COLORS.candyRed : COLORS.giftRed),
+    transparent: true,
+    alphaTest: 0.05,
+  });
+  if (canvas) {
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    mat.map = tex;
   }
-  g.traverse((m) => { if (m instanceof THREE.Mesh) m.castShadow = true; });
-  return g;
+  // Plane size in world units: the peppermint disc kept its old 3.1-unit
+  // footprint; the present keeps the old box footprint.
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+  mesh.scale.setScalar(ws(kind === 'candy' ? 7 : 9));
+  return mesh;
 }
 
-/** Mystery present: red box, yellow ribbon, two bow loops. */
-function makePresent(): THREE.Group {
-  const g = new THREE.Group();
-  const box = new THREE.Mesh(
-    new THREE.BoxGeometry(ws(9), ws(7.5), ws(9)),
-    new THREE.MeshLambertMaterial({ color: COLORS.giftRed }),
+/** Yaw a billboard plane to face a camera, like the racer sprites. */
+export function yawToCamera(obj: THREE.Object3D, cam: THREE.Camera): void {
+  obj.rotation.y = Math.atan2(
+    cam.position.x - obj.position.x,
+    cam.position.z - obj.position.z,
   );
-  box.position.y = ws(3.75);
-  const ribbonMat = new THREE.MeshLambertMaterial({ color: COLORS.giftRibbon });
-  const r1 = new THREE.Mesh(new THREE.BoxGeometry(ws(9.3), ws(7.8), ws(1.8)), ribbonMat);
-  r1.position.y = ws(3.75);
-  const r2 = new THREE.Mesh(new THREE.BoxGeometry(ws(1.8), ws(7.8), ws(9.3)), ribbonMat);
-  r2.position.y = ws(3.75);
-  g.add(box, r1, r2);
-  g.traverse((m) => { if (m instanceof THREE.Mesh) m.castShadow = true; });
-  return g;
 }
 
 /** The clocktower: dark keep, pyramid roof, one amber face toward the course. */
@@ -522,16 +518,17 @@ export function buildCourse(track: Track): CourseRefs {
   // straight. Meshes are positioned from the same FeatureSpots the sim uses.
   const spots: CourseRefs['spots'] = [];
   for (const spot of track.candySpots) {
-    const mesh = makePeppermint();
+    const mesh = makePickupSprite('candy');
     mesh.position.set(wx(spot.x), ws(4.6), wz(spot.y));
     mesh.userData.baseY = mesh.position.y;
     group.add(mesh);
     spots.push({ mesh, spot, kind: 'candy' });
   }
   for (const spot of track.presentSpots) {
-    const mesh = makePresent();
-    mesh.position.set(wx(spot.x), 0, wz(spot.y));
-    mesh.userData.baseY = 0;
+    const mesh = makePickupSprite('present');
+    // Plane centres sit half a box height above the snow.
+    mesh.position.set(wx(spot.x), ws(4.5), wz(spot.y));
+    mesh.userData.baseY = mesh.position.y;
     group.add(mesh);
     spots.push({ mesh, spot, kind: 'present' });
   }

@@ -16,7 +16,7 @@ import { interpRacer } from './three/racers3d';
 import { characterById } from '../game/roster';
 import { drawSledSprite, PALETTE } from './scene';
 import { drawHudBar, drawCountdown, drawBellBanner } from './hud';
-import { buildCourse, buildSky, buildLights, type CourseRefs } from './three/course';
+import { buildCourse, buildSky, buildLights, yawToCamera, type CourseRefs } from './three/course';
 import {
   TIME_PRESETS, WEATHER_PRESETS, Snowfall, type TimeOfDay, type Weather,
 } from './three/conditions';
@@ -239,6 +239,9 @@ export class Renderer {
       gl.setViewport(x, this.cssH - y - h, w, h);
       gl.setScissor(x, this.cssH - y - h, w, h);
       this.sprites.faceAll(view.cam, sim, state.alpha);
+      // Pickups are flat 2D projections: yaw them to the camera about to
+      // render so neither viewport changes how a coin faces the other.
+      this.course.spots.forEach(({ mesh }) => yawToCamera(mesh, view.cam));
       gl.render(this.scene, view.cam);
     });
     gl.setScissorTest(false);
@@ -302,7 +305,7 @@ export class Renderer {
       const available = !simSpot || simSpot.respawnAt < 0;
       mesh.visible = available;
       if (!available) return;
-      mesh.rotation.y = now * 1.6 + spot.x * 0.1;
+      // Orientation is per-camera billboarding, not a spin.
       const baseY = (mesh.userData.baseY as number) ?? mesh.position.y;
       mesh.position.y = baseY + Math.sin(now * 3 + spot.x) * 0.25;
     });

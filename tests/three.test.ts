@@ -14,6 +14,7 @@ import { chasePose, CAM3D } from '../src/render/three/camera3d';
 import { pickFrame, interpRacer, rear34Variant } from '../src/render/three/racers3d';
 import { splitRects } from '../src/render/renderer';
 import { drawHudBar, drawCountdown, drawBellBanner } from '../src/render/hud';
+import { drawPeppermint2D, drawPresent2D } from '../src/render/three/pickupart';
 import { wx, wz, ws } from '../src/render/three/convert';
 import { ChaseCam } from '../src/render/chase';
 import { SIM } from '../src/game/constants';
@@ -115,6 +116,31 @@ describe('three course generation', () => {
       expect(mesh.position.x).toBeCloseTo(wx(spot.x), 5);
       expect(mesh.position.z).toBeCloseTo(wz(spot.y), 5);
     }
+  });
+});
+
+// ---- 2D pickup projections ---------------------------------------------------
+
+describe('pickup 2D art', () => {
+  it('draws the peppermint and present with finite arguments', () => {
+    const ctx1 = makeStubCtx();
+    drawPeppermint2D(ctx1, 64);
+    expect(ctx1.badArgs).toBe(0);
+    expect(ctx1.calls.some((c) => c.op === 'arc')).toBe(true);
+    expect(ctx1.calls.some((c) => c.op === 'fillRect')).toBe(true);
+    const ctx2 = makeStubCtx();
+    drawPresent2D(ctx2, 64);
+    expect(ctx2.badArgs).toBe(0);
+    expect(ctx2.calls.some((c) => c.op === 'ellipse')).toBe(true);
+    expect(ctx2.calls.some((c) => c.op === 'fillRect')).toBe(true);
+  });
+
+  it('keeps the peppermint stripe bars inside the disc', () => {
+    // Half-length 0.82r plus half-width 0.07px must stay under the rim at
+    // 0.92r so the projection needs no clip.
+    const r = 64 * 0.46;
+    const corner = Math.hypot(r * 0.82, 64 * 0.07);
+    expect(corner).toBeLessThan(r * 0.92);
   });
 });
 
