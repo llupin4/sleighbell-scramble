@@ -17,6 +17,7 @@
 - [x] The "Finished" screen should stay up until the race fully concludes.
 - [x] Update "About" screen to include scoring updates.
 - [x] Revise the trees to look snow topped white all the time, they look brown in some scenes.
+- [ ] Fix the course map overlay: it fills the middle of the loop instead of leaving it clear, so the course reads as a solid blob and the pond inside it is hidden. `drawScenery()` in `src/render/minimap.ts` builds each ring with `beginPath()` per edge contour, which drops the first contour before the evenodd fill.
 
 # New powerups
 - [x] **Snowball Sling** — Press the item button to lob one snowball straight ahead. It bounces once, then bursts on contact with a rival or on its next landing. A hit briefly slows the rival and kicks their sled sideways while they retain steering. Give the snowball a visible ground shadow so players can judge the bounce. Test a direct hit, a bank shot off the snow, and a clean dodge.
@@ -33,7 +34,7 @@ Three more courses besides Clocktower Common, chosen on a course screen before t
 
 - [x] **Track catalogue** — Turn `Track` into a definition-driven class: control points, feature placement (boost strip, candy line, presents), gates, scenery and an elevation profile all come from one `TrackDef`. Export the catalogue as `TRACKS` with `trackById()`. Clocktower Common keeps its exact geometry, so its tests and tuning are unchanged.
 - [x] **Elevation** — An elevation profile per course: a height at fractions of the lap, smooth around the loop. The 3D ground becomes a terrain that follows it, the road ribbon and every prop sit on the surface, and the chase camera rides the crest. A climb costs a little top speed and a descent gives a little back, so the hills are a driving decision and not scenery.
-- [ ] **Course selector** — A course screen between the mode pick and the conditions: one card per course with its silhouette drawn from the same samples the race uses, its name, its lap length and its landmark. Race length options follow the chosen course so a race stays near two minutes. The chosen course is recorded on the score and shown in Highscores.
+- [x] **Course selector** — A course screen between the mode pick and the conditions: one card per course with its silhouette drawn from the same samples the race uses, its name, its lap length and its landmark. Race length options follow the chosen course so a race stays near two minutes. The chosen course is recorded on the score and shown in Highscores.
 - [ ] **Ridgeline Relay** — The long one. A serpentine of two hairpins and a climbing straight: the sled gains height on every hairpin and gives it back on the straights, so the elevation profile has three crests. Longer lap than Clocktower Common, with fewer laps by default.
 - [ ] **Twin Lanterns** — Two round lobes joined by a pinched waist, with a chicane through the middle. Silhouette reads as a peanut from any angle. Moderate length, gentle rollers over the waist.
 - [ ] **Starlight Point** — A three-point course: three long straights meeting at three tight points, each point a launch onto the next straight. Silhouette reads as a rounded triangle. Longest lap of the four, with a climb out of every point.
