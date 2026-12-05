@@ -1,3 +1,4 @@
+# Fixes / Changes
 - [x] Remove "2 minutes to midnight" in game text, replace with "Two minutes on the clock. Meet you at the millpond." Update any race text that assumes the clock strikes midnight. The bell rings when the two minutes are up.
 - [x] Give Clocktower Common four times of day: morning, noon, dusk, and night. Weather is a separate setting with three options: clear, light snow, and blizzard. Any weather can occur at any time of day, so a clear night and a noon blizzard are both possible. Let the light tell you the time. Morning has low sunlight and long shadows. Noon is bright, dusk catches the tops of the firs, and at night the workshop windows stand out against the snow. Light snow should drift past the sled. In a blizzard, snow blows across the track and the far bank fades, but you can still spot the peppermints and boost strip in time to choose your line.
 - [x] Make the present powerup 2D projections like the characters, same thing with the coins
@@ -11,3 +12,14 @@
 - [x] Rebalance race scoring so both laps and finishing position matter. Award 100 points per completed lap, plus a finish bonus of 400 / 250 / 150 / 90 / 50 / 20 for 1st through 6th. Show lap points and finish bonus separately on the results screen.
 - [x] Fix the NaN in the results. A six-racer finish should show exactly six racers, each with a numeric score. Verify that a six-lap finish produces 1,000 / 850 / 750 / 690 / 650 / 620.
 - [x] Add a very Christmas themed and cheerful song on the win screen
+- [ ] switch the game from time to laps, make that configurable. Default 6 laps as it is about 2 minutes or so. Once a player finishes they are controlled by an AI and the screen shows "Finished!" with their pole position in large letters in the middle
+- [ ] Reduce # of peppermints and power ups by half, it's too chaotic with the current level
+
+# New powerups
+- [ ] **Snowball Sling** — Press the item button to lob one snowball straight ahead. It bounces once, then bursts on contact with a rival or on its next landing. A hit briefly slows the rival and kicks their sled sideways while they retain steering. Give the snowball a visible ground shadow so players can judge the bounce. Test a direct hit, a bank shot off the snow, and a clean dodge.
+- [ ] **Cookie Tin** — Drop three gingerbread cookies in a fan behind the sled, with gaps wide enough for a rival to steer through. Hitting one makes the sled slide wide for a moment and crumbles that cookie. Keep the rest active briefly, and prevent one tin from triggering three slips on the same racer. Test dropping a tin across the inside boost strip and threading the gap.
+- [ ] **Holly Runners** — Activate for three seconds to carry normal racing speed through deep snow. Show holly wrapped around the runners and play a short jingle as the effect expires. Banks, boundaries, and lap gates still apply. Test taking a snowy shoulder with and without the item, including a run where the effect expires before the sled reaches the road.
+- [ ] **Dinner Bell** — Ring once to send a short-range pulse around the sled. Nearby rivals get one outward nudge and keep steering. Show an expanding ring that matches the actual reach. Test ringing alongside a rival at the pond bend, just outside bell range, and beside a snowbank.
+
+- [ ] **Wire all four into the race** — Add them to the present pool alongside Snow Puff and Bell Shield. Give each a distinct HUD icon and short audio cue. Bots should fire the Sling with a rival ahead, drop cookies with someone behind, use Holly Runners for a snowy line, and ring the bell alongside another sled.
+- [ ] **Verify shield interactions and couch play** — Bell Shield should absorb one snowball, cookie, or bell pulse and then clear. Test each item through normal controls in split-screen so both players can tell who used it, who got hit, and when they regain full grip.
