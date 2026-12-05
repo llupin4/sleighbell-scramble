@@ -11,7 +11,7 @@ import * as THREE from 'three';
 export type CharacterFrame = 'rear34' | 'rear' | 'front' | 'side';
 
 /** Roster ids with drawn art; grow this list as new SVGs land. */
-export const DRAWN_ART_CHARACTERS: readonly string[] = ['juniper', 'pip', 'mrsclaus'];
+export const DRAWN_ART_CHARACTERS: readonly string[] = ['juniper', 'pip', 'mrsclaus', 'snowperson'];
 
 /** Raster size for the SVG frames; the sprite plane is 96 design units. */
 export const ART_CANVAS = 192;

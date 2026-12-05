@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 96 96">
+  <!-- Snowperson, pure rear view. Same sled, design space (96x96) and
+       runner contact at y=92 as Juniper's rear. -->
+  <g stroke="#3a2440" stroke-linecap="round" stroke-linejoin="round">
+
+    <!-- Broad shadow shapes. -->
+    <g stroke="none" fill="#141028" opacity="0.38">
+      <ellipse cx="48" cy="90" rx="21" ry="5"/>
+      <ellipse cx="48" cy="80" rx="11" ry="4.5"/>
+    </g>
+
+    <!-- Runner ends from behind: brass stubs, tips curling away. -->
+    <path d="M34 90 L34 84 Q34 80 30 79" fill="none" stroke="#3a2440" stroke-width="4.4"/>
+    <path d="M34 90 L34 84 Q34 80 30 79" fill="none" stroke="#c99a3c" stroke-width="2.4"/>
+    <path d="M62 90 L62 84 Q62 80 66 79" fill="none" stroke="#3a2440" stroke-width="4.4"/>
+    <path d="M62 90 L62 84 Q62 80 66 79" fill="none" stroke="#c99a3c" stroke-width="2.4"/>
+
+    <!-- Hull transom from behind. -->
+    <path d="M34 82 Q31 74 36 69 L60 69 Q65 74 62 82 Q48 87 34 82 Z"
+          fill="#8a5a33" stroke-width="2"/>
+    <path d="M36 69 L60 69" fill="none" stroke="#a9744a" stroke-width="2"/>
+
+    <!-- Seat backrest plank behind the rider. -->
+    <path d="M42 60 L54 60 L55 70 L41 70 Z" fill="#4a2d18" stroke-width="1.6"/>
+
+    <!-- Snow body lower ball. -->
+    <path d="M40 68 Q38 57 42 50 Q48 47 54 50 Q58 57 56 68 Q48 72 40 68 Z"
+          fill="#eef3fb" stroke-width="2"/>
+    <path d="M48 70 Q54 66 55 58 Q56 51 52 49 Q57 53 57 60 Q57 66 52 70 Z"
+          fill="#c9d6ea" stroke="none"/>
+    <!-- Blue scarf, tail trailing screen-left. -->
+    <path d="M42 48 Q48 51 54 48" fill="none" stroke="#4a7fd6" stroke-width="3.4"/>
+    <path d="M44 49 Q39 53 37 58" fill="none" stroke="#3a67b0" stroke-width="3"/>
+
+    <!-- Twig arms out to the sides. -->
+    <path d="M41 52 Q35 52 31 55 M34 53 L31 50" fill="none" stroke="#3a2440" stroke-width="3.4"/>
+    <path d="M41 52 Q35 52 31 55 M34 53 L31 50" fill="none" stroke="#7a4e2b" stroke-width="1.7"/>
+    <path d="M55 52 Q61 52 65 55 M62 53 L65 50" fill="none" stroke="#3a2440" stroke-width="3.4"/>
+    <path d="M55 52 Q61 52 65 55 M62 53 L65 50" fill="none" stroke="#8a5a33" stroke-width="1.7"/>
+
+    <!-- Head ball; carrot tip peeks past the left rim. -->
+    <circle cx="48" cy="40" r="6" fill="#eef3fb" stroke-width="2"/>
+    <path d="M43 39.5 L34.5 42 L43 44 Z" fill="#e8842c" stroke-width="1.4"/>
+  </g>
+</svg>
