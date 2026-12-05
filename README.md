@@ -4,11 +4,11 @@
 
 A two-minute sledding race around Clocktower Common's frozen millpond. Race
 Solo or couch Two Players against CPU rivals. A Three.js low-poly 3D course
-carries illustrated 2D racer sprites under plain HTML menus. Every sprite,
-sound and surface is generated in code, so the game ships with no asset files.
+carries illustrated 2D racer sprites under plain HTML menus. The build includes the illustrated racer frames and the game font.
 
-The game was built with the Pi coding-agent harness driven by
-`unsloth/Qwen4-35B-A3B-GGUF` (UD-Q4_K_XL) on llama-server. See
+I built this game with a local model running on my RTX 5090. I directed the work
+with guidance from a frontier model. Pi drove `unsloth/Qwen4-35B-A3B-GGUF`
+(UD-Q4_K_XL) through llama-server. See
 [docs/MODEL_PERFORMANCE.md](docs/MODEL_PERFORMANCE.md) for throughput
 measurements and [docs/RUN_REPORTS.md](docs/RUN_REPORTS.md) for the session
 records.
@@ -25,6 +25,26 @@ npm test           # headless simulation, scoring and render unit tests
 
 The built `dist/` is plain static files with relative asset URLs
 (`base: './'`), so you can host it under any subdirectory.
+
+## Development checks
+
+After cloning, run `npm ci` and `npm run hooks:install` once. The pre-commit
+hook checks staged code. Run `npm run check` for the full lint, test and
+production build pass used by CI. See [AGENTS.md](AGENTS.md) for the race
+playtest route and review conventions.
+
+## Publish the playable build
+
+From a clean checkout of the commit you want to show:
+
+1. Run `npm run deploy:gh-pages -- --dry-run` to check and build the release.
+   Use `npm run preview` to play it locally.
+2. When ready to publish, run `npm run deploy:gh-pages`. This creates or
+   updates the `gh-pages` branch on `origin` with the complete contents of
+   `dist/`, including character art. Your source checkout stays in place.
+3. For the first release, open **Settings → Pages**, select **Deploy from a
+   branch**, then **gh-pages / (root)** and save. Once GitHub finishes publishing,
+   the game is at `https://llupin4.github.io/sleighbell-scramble/`.
 
 ## Controls
 

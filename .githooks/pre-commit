@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+git diff --cached --check
+staged=$(mktemp -d)
+trap 'rm -rf "$staged"' EXIT
+git diff --cached --name-only --diff-filter=ACMR -z -- '*.ts' '*.js' '*.cjs' '*.mjs' > "$staged/list"
+[ -s "$staged/list" ] || exit 0
+git checkout-index --prefix="$staged/" --stdin -z < "$staged/list"
+./node_modules/.bin/oxlint -c .oxlintrc.json "$staged"

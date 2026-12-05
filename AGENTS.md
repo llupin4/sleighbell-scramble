@@ -15,3 +15,9 @@ Check the build and relevant tests at each increment. Test reverse and skipped g
 Use the normal browser entry point when available. Drive a solo race, take both pond lines, collect and spend candy, hit a shield with a puff, finish and rematch. In Two Players, steer both sleds while one brakes. Pause during a boost, switch tabs, resume and check input and time. Finish, refresh and inspect both scores. Check About, console errors, HUD legibility and frame pacing with six sleds visible.
 
 Report launch commands, observed outcomes and unverified checks. If browser input is unavailable, run simulation checks and provide the exact manual playtest route. On a context reset, resume from the last verified increment. Keep transient captures and build output out of source control.
+
+## Before review
+Run `npm run check` for lint, tests, type checking and the release build.
+For a gameplay change, report the input you tried and what happened on screen.
+Read the comments in your diff. Keep explanations of constraints a maintainer could
+miss. Move edit history to the PR and give unclear values or conditions names.
