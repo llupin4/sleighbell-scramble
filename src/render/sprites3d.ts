@@ -70,6 +70,42 @@ export function drawSledRear(
   ctx.fill();
 
   switch (char.kind) {
+    case 'axolotl': {
+      // Pink skull; gill fronds fan out at both sides; tail fin on the sled.
+      ctx.fillStyle = char.color;
+      ctx.beginPath();
+      ctx.arc(0, hy, hr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(20, 20, 40, 0.55)';
+      ctx.lineWidth = Math.max(1, h * 0.02);
+      ctx.stroke();
+      // Gill fronds as leaf shapes fanning out at both sides.
+      ctx.fillStyle = char.accent;
+      for (const side of [-1, 1]) {
+        for (const dy of [-0.5, 0.1, 0.7]) {
+          ctx.beginPath();
+          ctx.moveTo(side * hr * 0.7, hy + dy * hr * 0.8);
+          ctx.quadraticCurveTo(
+            side * hr * 1.5, hy + dy * hr * 1.4 - hr * 0.35,
+            side * hr * 1.9, hy + dy * hr * 2.2,
+          );
+          ctx.quadraticCurveTo(
+            side * hr * 1.3, hy + dy * hr * 1.5 + hr * 0.3,
+            side * hr * 0.7, hy + dy * hr * 0.8 + hr * 0.35,
+          );
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+      ctx.fillStyle = char.accent;
+      ctx.beginPath();
+      ctx.moveTo(hr * 0.4, -h * 0.24);
+      ctx.quadraticCurveTo(hr * 1.6, -h * 0.34, hr * 2, -h * 0.22);
+      ctx.quadraticCurveTo(hr * 1.4, -h * 0.16, hr * 0.4, -h * 0.24);
+      ctx.closePath();
+      ctx.fill();
+      break;
+    }
     case 'santa': {
       // White beard rim peeking below the hat, red hat with a white pom.
       ctx.fillStyle = '#ffffff';

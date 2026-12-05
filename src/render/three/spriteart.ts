@@ -83,6 +83,45 @@ function drawSledFront(
   ctx.fill();
 
   switch (char.kind) {
+    case 'axolotl': {
+      // Pink face, gill fronds fanning both sides, wide axolotl smile.
+      ctx.fillStyle = char.color;
+      ctx.beginPath();
+      ctx.arc(0, hy, hr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = PLUM;
+      ctx.lineWidth = Math.max(1, h * 0.022);
+      ctx.stroke();
+      // Gill fronds as leaf shapes fanning out at both sides.
+      ctx.fillStyle = char.accent;
+      for (const side of [-1, 1]) {
+        for (const dy of [-0.55, 0.05, 0.65]) {
+          ctx.beginPath();
+          ctx.moveTo(side * hr * 0.7, hy + dy * hr * 0.8);
+          ctx.quadraticCurveTo(
+            side * hr * 1.5, hy + dy * hr * 1.4 - hr * 0.35,
+            side * hr * 1.9, hy + dy * hr * 2.1,
+          );
+          ctx.quadraticCurveTo(
+            side * hr * 1.3, hy + dy * hr * 1.5 + hr * 0.3,
+            side * hr * 0.7, hy + dy * hr * 0.8 + hr * 0.35,
+          );
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+      ctx.fillStyle = '#2a2033';
+      ctx.beginPath();
+      ctx.arc(-hr * 0.4, hy - hr * 0.15, hr * 0.13, 0, Math.PI * 2);
+      ctx.arc(hr * 0.4, hy - hr * 0.15, hr * 0.13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#2a2033';
+      ctx.lineWidth = Math.max(1, h * 0.018);
+      ctx.beginPath();
+      ctx.arc(0, hy + hr * 0.15, hr * 0.5, 0.3, Math.PI - 0.3);
+      ctx.stroke();
+      break;
+    }
     case 'santa': {
       // Full beard framing the face, soft red hat with white brim and pom.
       ctx.fillStyle = '#ffffff';

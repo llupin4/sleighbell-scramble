@@ -161,6 +161,43 @@ export function drawSledSprite(
       ctx.lineTo(hx + 2.4, 2);
       ctx.stroke();
       break;
+    case 'axolotl': {
+      // Pink head; a crest of gill fronds streams screen-left; wide smile;
+      // tail fin rests on the sled behind the body.
+      ctx.fillStyle = char.color;
+      ctx.beginPath();
+      ctx.arc(hx, 0, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(20, 20, 40, 0.55)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      // Gill fronds as leaf shapes streaming screen-left.
+      ctx.fillStyle = char.accent;
+      for (const dy of [-1.6, 0, 1.6]) {
+        ctx.beginPath();
+        ctx.moveTo(hx - 2.2, dy * 0.55);
+        ctx.quadraticCurveTo(hx - 5.5, dy * 1.4 - 0.8, hx - 6.2, dy * 1.5);
+        ctx.quadraticCurveTo(hx - 4.6, dy * 0.9 + 0.5, hx - 2.2, dy * 0.55 + 0.9);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.strokeStyle = 'rgba(20, 20, 40, 0.55)';
+      ctx.beginPath();
+      ctx.arc(hx + 0.9, 0.5, 1.2, 0.2, Math.PI - 0.7);
+      ctx.stroke();
+      ctx.fillStyle = '#2a2033';
+      ctx.beginPath();
+      ctx.arc(hx + 1.3, -0.7, 0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = char.accent;
+      ctx.beginPath();
+      ctx.moveTo(-3.4, 0);
+      ctx.quadraticCurveTo(-6, -1.7, -7.2, 0);
+      ctx.quadraticCurveTo(-6, 1.7, -3.4, 0);
+      ctx.closePath();
+      ctx.fill();
+      break;
+    }
     case 'gingerbread':
       ctx.strokeStyle = '#fff4e0';
       ctx.beginPath();
