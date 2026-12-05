@@ -158,9 +158,11 @@ function ribbon(
   return mesh;
 }
 
-/** One fir: trunk + two stacked cones. The top cone is the snow cap, so
- *  every tree reads snow-topped in every scene; the cap material is shared
- *  and the conditions preset cools it for dusk and night. */
+/** One fir: trunk plus three stacked cones. The mid tier fills the gap
+ *  between the wide skirt and the snow cap so the silhouette reads full;
+ *  the top cone is the snow cap, so every tree reads snow-topped in every
+ *  scene and the cap material is shared and cooled by the conditions
+ *  preset for dusk and night. */
 function makeTree(
   size: number,
   mats: { trunk: THREE.MeshLambertMaterial; low: THREE.MeshLambertMaterial; top: THREE.MeshBasicMaterial },
@@ -179,13 +181,20 @@ function makeTree(
     mats.low,
   );
   low.position.y = h * 0.18 + h * 0.31;
+  // Mid tier: the skirt's cone scaled to ~0.82 and lifted between skirt and
+  // cap, so each tier's rim shows instead of one smooth slope.
+  const mid = new THREE.Mesh(
+    new THREE.ConeGeometry(ws(size) * 0.51, h * 0.56, 7),
+    mats.low,
+  );
+  mid.position.y = h * 0.18 + h * 0.47;
   const top = new THREE.Mesh(
     new THREE.ConeGeometry(ws(size) * 0.4, h * 0.5, 7),
     mats.top,
   );
   top.position.y = h * 0.18 + h * 0.62 + h * 0.2;
-  for (const m of [trunk, low, top]) m.castShadow = true;
-  g.add(trunk, low, top);
+  for (const m of [trunk, low, mid, top]) m.castShadow = true;
+  g.add(trunk, low, mid, top);
   return g;
 }
 
