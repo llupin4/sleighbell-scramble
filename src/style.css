@@ -369,12 +369,24 @@ th {
   position: fixed;
   inset: 0;
   display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  pointer-events: none;
+  z-index: 40;
+}
+
+/* One column per player slot; solo collapses to the single full-width half. */
+.finished .fin-half {
+  flex: 1;
+  display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 0.1rem;
-  pointer-events: none;
-  z-index: 40;
+}
+
+.finished.solo .fin-half:last-child {
+  display: none;
 }
 
 .finished.hidden {
@@ -397,7 +409,7 @@ th {
   text-shadow: 0 0.3rem 0 #10142c, 0 0 2rem rgba(255, 210, 63, 0.45);
 }
 
-.finished.pop {
+.finished .fin-half.pop {
   animation: fin-pop 0.35s ease-out;
 }
 

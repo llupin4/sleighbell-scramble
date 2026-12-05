@@ -354,7 +354,8 @@ class Game {
           // A human took the line: hand the sled to the bot and call it out.
           // Bots finish silently; the results table tells that story later.
           if (sim.racers[ev.racer]?.isHuman) {
-            this.ui.showFinished(ev.place);
+            // Split screen: each player's callout lands on their own half.
+            this.ui.showFinished(ev.place, sim.racers[ev.racer].slot);
             this.audio.finished();
           }
           break;

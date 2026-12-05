@@ -38,6 +38,9 @@ export class Ui {
   /** Race length pick; laps, not minutes, decide the race. */
   private selLaps: number = RACE.laps;
   private finishedEl: HTMLElement | null = null;
+  /** One half of the finished overlay per player slot, so split screen
+   *  shows each player's callout over their own view. */
+  private finHalves: HTMLElement[] = [];
   /** Solo races hide the P2 column from the controls dialog. */
   private solo = true;
 
@@ -52,29 +55,38 @@ export class Ui {
     private cb: UiCallbacks,
   ) {
     this.finishedEl = document.getElementById('finished');
+    this.finHalves = [0, 1].map(() => {
+      const half = el('div', 'fin-half');
+      this.finishedEl?.appendChild(half);
+      return half;
+    });
   }
 
-  /** Big centre callout: FINISHED! plus the finishing position, in letters. */
-  showFinished(place: number): void {
+  /** FINISHED! plus the finishing position over the finished player's half
+   *  of the screen; in solo the single half spans the whole view. */
+  showFinished(place: number, slot = 0): void {
     if (!this.finishedEl) return;
-    this.finishedEl.innerHTML = '';
+    this.finishedEl.classList.toggle('solo', this.solo);
+    const half = this.finHalves[this.solo ? 0 : slot === 1 ? 1 : 0];
+    half.innerHTML = '';
     const word = el('div', 'fin-word');
     word.textContent = 'FINISHED!';
     const big = el('div', 'fin-place');
     big.textContent = ordinal(place);
-    this.finishedEl.appendChild(word);
-    this.finishedEl.appendChild(big);
+    half.append(word, big);
     this.finishedEl.classList.remove('hidden');
     // Restart the pop-in animation even on a back-to-back finish.
-    this.finishedEl.classList.remove('pop');
-    void this.finishedEl.offsetWidth;
-    this.finishedEl.classList.add('pop');
+    half.classList.remove('pop');
+    void half.offsetWidth;
+    half.classList.add('pop');
     // No auto-hide: the race may still be running after a human finishes,
     // so the overlay stays until results replace it or we leave the race.
   }
 
   hideFinished(): void {
     this.finishedEl?.classList.add('hidden');
+    // Drop stale callouts so a rematch cannot show the last race's places.
+    for (const half of this.finHalves) half.innerHTML = '';
   }
 
   show(screen: Screen): void {
