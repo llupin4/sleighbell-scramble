@@ -28,11 +28,16 @@ describe('time of day presets', () => {
     expect(TIME_PRESETS.morning.keyPos[1]).toBeLessThan(TIME_PRESETS.noon.keyPos[1]);
     expect(TIME_PRESETS.noon.keyPos[1]).toBeGreaterThan(100);
     expect(TIME_PRESETS.morning.keyPos[1]).toBeLessThan(50);
-    // Dusk tips turn gold (red over green); daylight firs stay green.
-    const duskTop = TIME_PRESETS.dusk.firTop;
-    expect((duskTop >> 16) & 0xff).toBeGreaterThan((duskTop >> 8) & 0xff);
-    const noonTop = TIME_PRESETS.noon.firTop;
-    expect((noonTop >> 16) & 0xff).toBeLessThan((noonTop >> 8) & 0xff);
+    // Every fir cap is snow: cool white in every preset (red < green < blue),
+    // so no scene can tint the tips brown or gold.
+    for (const preset of Object.values(TIME_PRESETS)) {
+      const top = preset.firTop;
+      const r = (top >> 16) & 0xff;
+      const g = (top >> 8) & 0xff;
+      const b = top & 0xff;
+      expect(r).toBeLessThan(g);
+      expect(g).toBeLessThan(b);
+    }
     // Noon is the brightest key light.
     expect(TIME_PRESETS.noon.keyIntensity).toBeGreaterThan(TIME_PRESETS.morning.keyIntensity);
     expect(TIME_PRESETS.noon.keyIntensity).toBeGreaterThan(TIME_PRESETS.dusk.keyIntensity);
