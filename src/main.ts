@@ -4,7 +4,7 @@
 import './style.css';
 import { Sim, NO_INPUT, type RacerConfig, type StepInput } from './game/sim';
 import { Track } from './game/track';
-import { SIM } from './game/constants';
+import { SIM, SLED, BOOST } from './game/constants';
 import { InputManager } from './input';
 import { AudioBus } from './audio';
 import { Renderer } from './render/renderer';
@@ -110,6 +110,8 @@ class Game {
 
   private toMenu(): void {
     this.sim = null;
+    this.audio.stopMusic();
+    this.audio.stopRunner();
     this.paused = false;
     this.sinceBell = null;
     this.backStack = [];
@@ -169,6 +171,14 @@ class Game {
     if (!this.sim || this.sim.phase === 'finished') return;
     if (this.paused === p) return;
     this.paused = p;
+    // Music and runner hiss pause with the race.
+    if (p) {
+      this.audio.stopMusic();
+      this.audio.stopRunner();
+    } else {
+      this.audio.startMusic();
+      this.audio.startRunner();
+    }
     this.ui.show(p ? 'paused' : 'none');
   }
 
@@ -204,6 +214,7 @@ class Game {
       }
       if (steps > 0) this.input.consumePresses();
       this.handleEvents(sim);
+      this.updateRunnerSound(sim);
 
       if (this.sinceBell !== null) {
         this.sinceBell += dt;
@@ -253,20 +264,38 @@ class Game {
     });
   }
 
+  /** Runner hiss follows the fastest human sled; silent on menus. */
+  private updateRunnerSound(sim: Sim): void {
+    if (!this.sim || this.paused || this.sim !== sim) return;
+    let top = 0;
+    for (const r of sim.racers) {
+      if (!r.isHuman) continue;
+      top = Math.max(top, Math.hypot(r.vx, r.vy));
+    }
+    this.audio.setRunner(top / (SLED.topSpeed * BOOST.mult));
+  }
+
   private handleEvents(sim: Sim): void {
     for (const ev of sim.events) {
       switch (ev.type) {
         case 'countdown': this.audio.countdown(ev.n); break;
-        case 'gun': this.audio.gun(); break;
+        case 'gun':
+          this.audio.gun();
+          this.audio.startMusic();
+          this.audio.startRunner();
+          break;
         case 'candy': this.audio.candy(); break;
         case 'present': this.audio.present(); break;
         case 'boost': this.audio.boost(); break;
         case 'puffDrop': this.audio.puffDrop(); break;
         case 'shieldUp': this.audio.shieldUp(); break;
         case 'puffHit': this.audio.puffHit(ev.blocked); break;
+        case 'bump': this.audio.bump(ev.force); break;
         case 'lap': this.audio.lap(); break;
         case 'bell':
           this.audio.bell();
+          this.audio.stopMusic();
+          this.audio.stopRunner();
           this.sinceBell = 0;
           this.saveScores(sim);
           break;

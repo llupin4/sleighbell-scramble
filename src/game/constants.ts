@@ -41,6 +41,18 @@ export const SLED = {
   stuckTime: 3.5,
 };
 
+export const COLLIDE = {
+  /** Sled collision radius in logical px, tuned so contact reads as the
+   *  sled sprites touching (sprites are ~7px tall with transparent margins;
+   *  a larger radius made sleds bump while visibly far apart). */
+  radius: 3,
+  /** Restitution for the collision impulse: 0 is dead stop, 1 is elastic. */
+  bounce: 0.5,
+  /** Closing speed above which a contact counts as a real bump (sound/event).
+   *  Below this, sleds just press against each other silently. */
+  bumpSpeed: 10,
+};
+
 export const BOOST = {
   /** Multiplier on normal top speed. */
   mult: 1.4,
