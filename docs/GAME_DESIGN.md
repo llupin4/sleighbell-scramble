@@ -1,6 +1,6 @@
 # Sleighbell Scramble
 
-Two minutes on the clock. Six sleds round the frozen millpond under the workshop lights. You’re half a length behind Santa. There’s a boost strip on the inside exit, but one more peppermint on the outside buys a boost you can spend anywhere. The clock is still ticking when you cross the line.
+Six sleds round the frozen millpond under the workshop lights. You’re half a length behind Santa. There’s a boost strip on the inside exit, but one more peppermint on the outside buys a boost you can spend anywhere. Laps, not minutes, decide it: the bell rings once the last sled takes the line.
 
 ## Race format
 One or two humans, six racers total, one lap-based race: six laps by default, three or nine on the conditions screen. Every sled races the target laps; a rider who takes the line hands the sled to the AI while a big FINISHED! callout shows their place, and the bell rings for everyone once the last sled finishes. One fixed top-down pixel-art view keeps both players on screen even a lap apart. Target an 18–24 second clean lap. Auto-accelerate so a new player can concentrate on steering. Velocity takes a moment to follow the sled’s heading. Braking tightens turns. Deep snow costs speed and the outer banks guide a wayward sled back onto the course. Sleds can pass through each other so nobody gets pinned.

@@ -80,10 +80,11 @@ export const PRESENT = {
  * the same twice. The fixed sweeper peppermints and workshop present stay.
  */
 export const DYNAMIC = {
-  /** Roaming coins per race, an inclusive random range. */
-  candy: [6, 10] as const,
+  /** Roaming coins per race, an inclusive random range. Halved after the
+   *  first full board playtest: the pond read as chaotic. */
+  candy: [3, 5] as const,
   /** Roaming powerups per race, an inclusive random range. */
-  present: [2, 3] as const,
+  present: [1, 2] as const,
   /** Seconds before a roaming coin first appears (initial window). */
   candyAppear: [2, 8] as const,
   /** Seconds before a roaming present first appears. */
