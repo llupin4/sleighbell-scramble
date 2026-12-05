@@ -12,6 +12,7 @@ import { shortestAngleDiff } from '../chase';
 import type { Racer, Sim } from '../../game/sim';
 import type { FrameName } from './spriteart';
 import { wx, wz, ws } from './convert';
+import { BELL } from '../../game/constants';
 
 /** World height of a sled sprite, units. Road is 24 units wide. */
 export const SLED_H = 3.4;
@@ -445,6 +446,43 @@ export class CookieCrumbs {
       g.visible = !!c;
       if (!c) return;
       g.position.set(wx(c.x), 0, wz(c.y));
+    });
+  }
+}
+
+/** Dinner Bell pulses: a ring that expands to exactly BELL.radius, then fades.
+ *  The drawn reach and the sim's nudge reach come from the same constant. */
+export class BellRings {
+  private pool: THREE.Mesh[] = [];
+
+  constructor(scene: THREE.Scene) {
+    for (let i = 0; i < 4; i++) {
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.86, 1, 28),
+        new THREE.MeshBasicMaterial({
+          color: 0xffe08a,
+          transparent: true,
+          opacity: 0,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        }),
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.visible = false;
+      this.pool.push(ring);
+      scene.add(ring);
+    }
+  }
+
+  update(sim: Sim): void {
+    this.pool.forEach((ring, i) => {
+      const b = sim.rings[i];
+      const t = b ? (sim.time - b.bornAt) / BELL.ringTime : 1;
+      ring.visible = !!b && t < 1;
+      if (!b || t >= 1) return;
+      ring.position.set(wx(b.x), ws(0.5), wz(b.y));
+      ring.scale.setScalar(ws(2) + (ws(BELL.radius) - ws(2)) * t);
+      (ring.material as THREE.MeshBasicMaterial).opacity = 0.65 * (1 - t);
     });
   }
 }

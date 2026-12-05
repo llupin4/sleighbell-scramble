@@ -169,6 +169,18 @@ export const HOLLY = {
   duration: 3,
 };
 
+/** Dinner Bell: one ring sends a short-range pulse around the sled. Rivals
+ *  inside the reach get a single outward nudge and keep steering; the ring
+ *  the player sees is drawn to exactly this reach. */
+export const BELL = {
+  /** Pulse reach from the ringing sled, px. */
+  radius: 30,
+  /** Outward impulse on a rival inside the reach, px/s. */
+  nudge: 90,
+  /** Seconds the visible ring takes to cross the reach. */
+  ringTime: 0.45,
+};
+
 export const BOT = {
   /** Per-bot top speed variation. */
   speedSpread: 0.07,

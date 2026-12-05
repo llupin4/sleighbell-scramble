@@ -4,12 +4,12 @@
 
 import { Track, segmentsCross, HALF_W, BANK } from './track';
 import {
-  SIM, RACE, SLED, BOOST, CANDY, PRESENT, PUFF, SHIELD, SLING, COOKIE, HOLLY, BOT, SCORE,
+  SIM, RACE, SLED, BOOST, CANDY, PRESENT, PUFF, SHIELD, SLING, COOKIE, HOLLY, BELL, BOT, SCORE,
   COLLIDE, DYNAMIC,
 } from './constants';
 
 export type Phase = 'countdown' | 'racing' | 'finished';
-export type ItemKind = 'puff' | 'shield' | 'sling' | 'cookie' | 'holly';
+export type ItemKind = 'puff' | 'shield' | 'sling' | 'cookie' | 'holly' | 'bell';
 export type Mode = 'solo' | 'coop';
 
 export interface RacerConfig {
@@ -128,6 +128,13 @@ export interface Cookie {
   side: number;
 }
 
+/** One Dinner Bell pulse: the renderer expands a ring to exactly BELL.radius. */
+export interface BellRing {
+  x: number;
+  y: number;
+  bornAt: number;
+}
+
 export interface SpotState {
   kind: 'candy' | 'present';
   x: number;
@@ -155,6 +162,8 @@ export type SimEvent =
   | { type: 'cookieHit'; racer: number; blocked: boolean }
   | { type: 'hollyStart'; racer: number }
   | { type: 'hollyEnd'; racer: number }
+  | { type: 'ringOut'; racer: number }
+  | { type: 'ringHit'; racer: number; blocked: boolean }
   | { type: 'bump'; a: number; b: number; force: number }
   | { type: 'lap'; racer: number; laps: number }
   | { type: 'recover'; racer: number }
@@ -183,6 +192,7 @@ export class Sim {
   puffs: Puff[] = [];
   slings: Sling[] = [];
   cookies: Cookie[] = [];
+  rings: BellRing[] = [];
   /** Racer ids already slipped (or shield-blocked) by each tin. */
   private cookieHits = new Map<number, Set<number>>();
   private nextCookieGroup = 1;
@@ -328,6 +338,7 @@ export class Sim {
     this.stepPuffs();
     this.stepSlings();
     this.stepCookies();
+    this.stepRings();
     this.updateStandings();
 
     // Lap-based race: the bell falls when the last sled takes the line.
@@ -610,11 +621,35 @@ export class Sim {
       r.hollyUntil = this.time + HOLLY.duration;
       r.hollyEnded = false;
       this.events.push({ type: 'hollyStart', racer: r.id });
+    } else if (r.item === 'bell') {
+      this.rings.push({ x: r.x, y: r.y, bornAt: this.time });
+      for (const other of this.racers) {
+        if (other.id === r.id) continue;
+        const dx = other.x - r.x;
+        const dy = other.y - r.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > BELL.radius || dist === 0) continue;
+        if (this.time < other.shieldUntil) {
+          other.shieldUntil = 0;
+          this.events.push({ type: 'ringHit', racer: other.id, blocked: true });
+          continue;
+        }
+        // One outward nudge; steering and grip are untouched.
+        other.vx += (dx / dist) * BELL.nudge;
+        other.vy += (dy / dist) * BELL.nudge;
+        this.events.push({ type: 'ringHit', racer: other.id, blocked: false });
+      }
+      this.events.push({ type: 'ringOut', racer: r.id });
     } else {
       r.shieldUntil = this.time + SHIELD.duration;
       this.events.push({ type: 'shieldUp', racer: r.id });
     }
     r.item = null;
+  }
+
+  /** Ring meshes live only as long as the visible expansion. */
+  private stepRings(): void {
+    this.rings = this.rings.filter((ring) => this.time - ring.bornAt <= BELL.ringTime);
   }
 
   /** Cookies crumble on the sled they slip; one tin slips a racer once, so

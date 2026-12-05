@@ -21,7 +21,7 @@ import { buildCourse, buildSky, buildLights, yawToCamera, makePickupMesh, type C
 import {
   TIME_PRESETS, WEATHER_PRESETS, Snowfall, type TimeOfDay, type Weather,
 } from './three/conditions';
-import { RacerSprites, PuffClouds, SlingBalls, CookieCrumbs } from './three/racers3d';
+import { RacerSprites, PuffClouds, SlingBalls, CookieCrumbs, BellRings } from './three/racers3d';
 import { makeCharacterSprites, type FrameName } from './three/spriteart';
 import { CharacterArt, DRAWN_ART_CHARACTERS } from './three/character-art';
 import { chasePose, CAM3D } from './three/camera3d';
@@ -63,6 +63,7 @@ const ITEM_VERBS: Record<ItemKind, string> = {
   sling: 'TO LOB',
   cookie: 'TO DROP',
   holly: 'TO RUN ON SNOW',
+  bell: 'TO RING',
   shield: 'TO BLOCK A PUFF',
 };
 
@@ -92,6 +93,7 @@ export class Renderer {
   private puffs: PuffClouds;
   private slingBalls: SlingBalls;
   private cookieCrumbs: CookieCrumbs;
+  private bellRings: BellRings;
   private views: View[] = [];
   private viewCount = -1;
   private lastSim: Sim | null = null;
@@ -132,6 +134,7 @@ export class Renderer {
     this.puffs = new PuffClouds(this.scene);
     this.slingBalls = new SlingBalls(this.scene);
     this.cookieCrumbs = new CookieCrumbs(this.scene);
+    this.bellRings = new BellRings(this.scene);
     for (const id of DRAWN_ART_CHARACTERS) {
       const art = new CharacterArt(id);
       art.onReady = () => {
@@ -420,6 +423,7 @@ export class Renderer {
     this.puffs.update(sim);
     this.slingBalls.update(sim);
     this.cookieCrumbs.update(sim);
+    this.bellRings.update(sim);
   }
 
   private drawHud(sim: Sim, humans: Racer[], state: DrawState): void {
