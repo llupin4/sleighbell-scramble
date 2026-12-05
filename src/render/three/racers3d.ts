@@ -387,3 +387,39 @@ export class SlingBalls {
     });
   }
 }
+
+/** Dropped gingerbread cookies: a flat biscuit disc with an icing dot. */
+export class CookieCrumbs {
+  private pool: THREE.Group[] = [];
+
+  constructor(scene: THREE.Scene) {
+    for (let i = 0; i < 12; i++) {
+      const g = new THREE.Group();
+      const base = new THREE.Mesh(
+        new THREE.CylinderGeometry(ws(2.4), ws(2.6), ws(0.8), 10),
+        new THREE.MeshBasicMaterial({ color: 0x9c6b30 }),
+      );
+      base.position.y = ws(0.4);
+      const icing = new THREE.Mesh(
+        new THREE.CircleGeometry(ws(1.1), 8),
+        new THREE.MeshBasicMaterial({ color: 0xf6f1e4 }),
+      );
+      icing.rotation.x = -Math.PI / 2;
+      icing.position.y = ws(0.82);
+      g.add(base, icing);
+      g.visible = false;
+      this.pool.push(g);
+      scene.add(g);
+    }
+  }
+
+  /** Cookies from the sim; the leftovers stay hidden. */
+  update(sim: Sim): void {
+    this.pool.forEach((g, i) => {
+      const c = sim.cookies[i];
+      g.visible = !!c;
+      if (!c) return;
+      g.position.set(wx(c.x), 0, wz(c.y));
+    });
+  }
+}

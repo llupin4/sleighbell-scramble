@@ -141,6 +141,27 @@ export const SLING = {
   kick: 60,
 };
 
+/** Cookie Tin: drops a fan of three gingerbread cookies behind the sled.
+ *  The gaps admit a sled, so a rival has to commit to a line; touching a
+ *  cookie makes that sled slide wide for a moment and crumbles the cookie.
+ *  One tin can only slip a given racer once. */
+export const COOKIE = {
+  /** Cookies dropped per tin. */
+  count: 3,
+  /** Lateral spacing across the fan, in the thrower's frame. */
+  spread: 26,
+  /** Distance behind the sled; the fan edges trail slightly further. */
+  behind: 24,
+  /** Hit radius against a sled centre. */
+  radius: 6,
+  /** Active lifetime on the snow. */
+  life: 6,
+  /** Lateral slide duration after a hit. */
+  slideTime: 0.7,
+  /** Lateral acceleration while sliding, px/s^2. */
+  slideAccel: 160,
+};
+
 export const BOT = {
   /** Per-bot top speed variation. */
   speedSpread: 0.07,

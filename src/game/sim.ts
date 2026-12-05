@@ -4,12 +4,12 @@
 
 import { Track, segmentsCross, HALF_W, BANK } from './track';
 import {
-  SIM, RACE, SLED, BOOST, CANDY, PRESENT, PUFF, SHIELD, SLING, BOT, SCORE,
+  SIM, RACE, SLED, BOOST, CANDY, PRESENT, PUFF, SHIELD, SLING, COOKIE, BOT, SCORE,
   COLLIDE, DYNAMIC,
 } from './constants';
 
 export type Phase = 'countdown' | 'racing' | 'finished';
-export type ItemKind = 'puff' | 'shield' | 'sling';
+export type ItemKind = 'puff' | 'shield' | 'sling' | 'cookie';
 export type Mode = 'solo' | 'coop';
 
 export interface RacerConfig {
@@ -72,6 +72,10 @@ export interface Racer {
   slowUntil: number;
   /** Speed loss factor that slowUntil was set with (puff or snowball). */
   slowFactor: number;
+  /** Race time until which a cookie hit slides the sled sideways. */
+  slideUntil: number;
+  /** Which way the slide pushes: +1 right of the heading, -1 left. */
+  slideSide: number;
   shieldUntil: number;
   stuckTime: number;
 
@@ -108,6 +112,18 @@ export interface Sling {
   bounces: number;
 }
 
+/** One gingerbread cookie dropped by a Cookie Tin. */
+export interface Cookie {
+  x: number;
+  y: number;
+  owner: number;
+  bornAt: number;
+  /** Shared by the three cookies of one tin: a racer slips once per tin. */
+  group: number;
+  /** Side of the fan this cookie sits on, for the slide direction. */
+  side: number;
+}
+
 export interface SpotState {
   kind: 'candy' | 'present';
   x: number;
@@ -131,6 +147,8 @@ export type SimEvent =
   | { type: 'slingFire'; racer: number }
   | { type: 'slingHit'; racer: number; blocked: boolean }
   | { type: 'slingBurst'; racer: number }
+  | { type: 'cookieDrop'; racer: number }
+  | { type: 'cookieHit'; racer: number; blocked: boolean }
   | { type: 'bump'; a: number; b: number; force: number }
   | { type: 'lap'; racer: number; laps: number }
   | { type: 'recover'; racer: number }
@@ -158,6 +176,10 @@ export class Sim {
   racers: Racer[] = [];
   puffs: Puff[] = [];
   slings: Sling[] = [];
+  cookies: Cookie[] = [];
+  /** Racer ids already slipped (or shield-blocked) by each tin. */
+  private cookieHits = new Map<number, Set<number>>();
+  private nextCookieGroup = 1;
   spots: SpotState[] = [];
   events: SimEvent[] = [];
   phase: Phase = 'countdown';
@@ -257,6 +279,8 @@ export class Sim {
         boostUntil: -1,
         slowUntil: -1,
         slowFactor: 1,
+        slideUntil: -1,
+        slideSide: 1,
         shieldUntil: -1,
         stuckTime: 0,
         laneBase: (this.rng() - 0.5) * 14,
@@ -295,6 +319,7 @@ export class Sim {
     this.stepSpots();
     this.stepPuffs();
     this.stepSlings();
+    this.stepCookies();
     this.updateStandings();
 
     // Lap-based race: the bell falls when the last sled takes the line.
@@ -355,6 +380,12 @@ export class Sim {
     const k = 1 - Math.exp(-SLED.grip * SIM.dt);
     r.vx += (desX - r.vx) * k;
     r.vy += (desY - r.vy) * k;
+
+    // A cookie hit slides the sled wide for a moment; steering still works.
+    if (this.time < r.slideUntil) {
+      r.vx += -Math.sin(r.heading) * r.slideSide * COOKIE.slideAccel * SIM.dt;
+      r.vy += Math.cos(r.heading) * r.slideSide * COOKIE.slideAccel * SIM.dt;
+    }
 
     // Bank spring: the outer banks guide a wayward sled home.
     if (absLat > HALF_W + BANK) {
@@ -543,11 +574,57 @@ export class Sim {
         bounces: 0,
       });
       this.events.push({ type: 'slingFire', racer: r.id });
+    } else if (r.item === 'cookie') {
+      // A fan behind the sled: gaps wide enough to steer through.
+      const group = this.nextCookieGroup++;
+      for (let i = 0; i < COOKIE.count; i++) {
+        const off = (i - (COOKIE.count - 1) / 2) * COOKIE.spread;
+        const back = COOKIE.behind + Math.abs(off) * 0.35;
+        this.cookies.push({
+          // Behind the sled, spread across its right-hand axis.
+          x: r.x - Math.cos(r.heading) * back - Math.sin(r.heading) * off,
+          y: r.y - Math.sin(r.heading) * back + Math.cos(r.heading) * off,
+          owner: r.id,
+          bornAt: this.time,
+          group,
+          side: off === 0 ? 1 : Math.sign(off),
+        });
+      }
+      this.events.push({ type: 'cookieDrop', racer: r.id });
     } else {
       r.shieldUntil = this.time + SHIELD.duration;
       this.events.push({ type: 'shieldUp', racer: r.id });
     }
     r.item = null;
+  }
+
+  /** Cookies crumble on the sled they slip; one tin slips a racer once, so
+   *  the rest of the fan stays on the snow for everyone else. */
+  private stepCookies(): void {
+    this.cookies = this.cookies.filter((c) => {
+      if (this.time - c.bornAt > COOKIE.life) return false;
+      for (const r of this.racers) {
+        if (r.id === c.owner) continue;
+        if (Math.hypot(r.x - c.x, r.y - c.y) > COOKIE.radius + COLLIDE.radius) continue;
+        let hits = this.cookieHits.get(c.group);
+        if (!hits) {
+          hits = new Set();
+          this.cookieHits.set(c.group, hits);
+        }
+        if (hits.has(r.id)) continue; // this tin already slipped them
+        hits.add(r.id);
+        if (this.time < r.shieldUntil) {
+          r.shieldUntil = 0;
+          this.events.push({ type: 'cookieHit', racer: r.id, blocked: true });
+          return false; // the shield eats the cookie
+        }
+        r.slideUntil = this.time + COOKIE.slideTime;
+        r.slideSide = c.side;
+        this.events.push({ type: 'cookieHit', racer: r.id, blocked: false });
+        return false; // that cookie crumbles
+      }
+      return true;
+    });
   }
 
   /** The lob flies straight at SLING.speed while its height arcs under

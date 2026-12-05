@@ -9,7 +9,7 @@
 import { VIEW_W, VIEW_H } from '../game/track';
 import { wx, wz, ws } from './three/convert';
 import type { Track } from '../game/track';
-import type { Sim, Racer } from '../game/sim';
+import type { Sim, Racer, ItemKind } from '../game/sim';
 import * as THREE from 'three';
 import { ChaseCam } from './chase';
 import { interpRacer } from './three/racers3d';
@@ -21,7 +21,7 @@ import { buildCourse, buildSky, buildLights, yawToCamera, makePickupMesh, type C
 import {
   TIME_PRESETS, WEATHER_PRESETS, Snowfall, type TimeOfDay, type Weather,
 } from './three/conditions';
-import { RacerSprites, PuffClouds, SlingBalls } from './three/racers3d';
+import { RacerSprites, PuffClouds, SlingBalls, CookieCrumbs } from './three/racers3d';
 import { makeCharacterSprites, type FrameName } from './three/spriteart';
 import { CharacterArt, DRAWN_ART_CHARACTERS } from './three/character-art';
 import { chasePose, CAM3D } from './three/camera3d';
@@ -57,6 +57,14 @@ interface View {
   rect: { x: number; y: number; w: number; h: number };
 }
 
+/** What the held item does, spelled out in the pickup toast. */
+const ITEM_VERBS: Record<ItemKind, string> = {
+  puff: 'TO THROW',
+  sling: 'TO LOB',
+  cookie: 'TO DROP',
+  shield: 'TO BLOCK A PUFF',
+};
+
 export class Renderer {
   private host: HTMLElement;
   private glCanvas: HTMLCanvasElement;
@@ -82,6 +90,7 @@ export class Renderer {
   private sprites: RacerSprites;
   private puffs: PuffClouds;
   private slingBalls: SlingBalls;
+  private cookieCrumbs: CookieCrumbs;
   private views: View[] = [];
   private viewCount = -1;
   private lastSim: Sim | null = null;
@@ -121,6 +130,7 @@ export class Renderer {
     this.sprites = new RacerSprites(this.scene);
     this.puffs = new PuffClouds(this.scene);
     this.slingBalls = new SlingBalls(this.scene);
+    this.cookieCrumbs = new CookieCrumbs(this.scene);
     for (const id of DRAWN_ART_CHARACTERS) {
       const art = new CharacterArt(id);
       art.onReady = () => {
@@ -408,6 +418,7 @@ export class Renderer {
     this.sprites.update(sim, alpha, now);
     this.puffs.update(sim);
     this.slingBalls.update(sim);
+    this.cookieCrumbs.update(sim);
   }
 
   private drawHud(sim: Sim, humans: Racer[], state: DrawState): void {
@@ -431,8 +442,7 @@ export class Renderer {
       if (prev !== nowItem) {
         if (nowItem) {
           const key = slot === 0 ? 'SHIFT' : 'ENTER';
-          const verb =
-            nowItem === 'puff' ? 'TO THROW' : nowItem === 'sling' ? 'TO LOB' : 'TO BLOCK A PUFF';
+          const verb = ITEM_VERBS[nowItem];
           this.itemFlash[slot] = { text: `${nowItem.toUpperCase()}! ${key} ${verb}`, until: state.now + 2.6 };
         }
         this.lastItem[slot] = nowItem;
