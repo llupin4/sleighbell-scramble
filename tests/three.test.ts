@@ -13,7 +13,7 @@ import { buildCourse, buildSky, buildLights } from '../src/render/three/course';
 import { chasePose, CAM3D } from '../src/render/three/camera3d';
 import { pickFrame, interpRacer, rear34Variant } from '../src/render/three/racers3d';
 import { splitRects } from '../src/render/renderer';
-import { drawHudBar, drawCountdown, drawBellBanner } from '../src/render/hud';
+import { drawHudBar, drawCountdown, drawBellBanner, drawItemToast } from '../src/render/hud';
 import { drawPeppermint2D, drawPresent2D } from '../src/render/three/pickupart';
 import { wx, wz, ws } from '../src/render/three/convert';
 import { ChaseCam } from '../src/render/chase';
@@ -359,6 +359,38 @@ describe('HUD overlay', () => {
     expect(texts.some((t) => t.includes('LAP'))).toBe(true);
     // The held-item box is stroked.
     expect(ctx.calls.some((c) => c.op === 'strokeRect')).toBe(true);
+    expect(ctx.badArgs).toBe(0);
+  });
+
+  it('names the held item, its key and what the candy buys', () => {
+    const sim = makeSim(2);
+    const r = sim.racers[0];
+    r.candy = 3;
+    r.item = 'puff';
+    const ctx = makeStubCtx();
+    drawHudBar(ctx, sim, r, 0, 0, 640);
+    const texts = ctx.calls.filter((c) => c.op === 'fillText' && c.style).map((c) => c.style!);
+    expect(texts.some((t) => t.startsWith('BOOST 3/3'))).toBe(true);
+    expect(texts).toContain('PUFF');
+    expect(texts).toContain('W');
+    expect(texts).toContain('SHIFT');
+    expect(ctx.badArgs).toBe(0);
+
+    // P2 sees its own key caps.
+    const ctx2 = makeStubCtx();
+    drawHudBar(ctx2, sim, sim.racers[1], 0, 0, 640);
+    const texts2 = ctx2.calls.filter((c) => c.op === 'fillText' && c.style).map((c) => c.style!);
+    expect(texts2).toContain('ENTER');
+    expect(texts2).toContain('NO ITEM');
+    expect(ctx2.badArgs).toBe(0);
+  });
+
+  it('draws the pickup toast without NaN', () => {
+    const ctx = makeStubCtx();
+    drawItemToast(ctx, 320, 300, 'PUFF! SHIFT TO THROW', 0.8);
+    const texts = ctx.calls.filter((c) => c.op === 'fillText' && c.style).map((c) => c.style!);
+    expect(texts).toContain('PUFF! SHIFT TO THROW');
+    expect(ctx.calls.some((c) => c.op === 'fillRect')).toBe(true);
     expect(ctx.badArgs).toBe(0);
   });
 

@@ -4,6 +4,7 @@
 
 import type { Sim, Racer } from '../game/sim';
 import { characterById } from '../game/roster';
+import { CANDY } from '../game/constants';
 import { PALETTE } from './scene';
 
 export const P_COLORS = ['#ffd23f', '#41d6ff'];
@@ -51,12 +52,62 @@ export function drawHudBar(
   ctx.font = 'bold 10px monospace';
   ctx.fillText(`${ordinal(focus.place)}  LAP ${Math.min(focus.laps + 1, 99)}`, x + w / 2, y + 25);
 
-  // Candy dots up to the six-disc cap, right side.
+  drawPickupCluster(ctx, focus, x, y, w);
+}
+
+/** Width of a key cap for a label at the HUD's 7px bold monospace. */
+function capWidth(label: string): number {
+  return label.length * 4.4 + 7;
+}
+
+/** A small bordered key cap, e.g. [W] or [SHIFT]. */
+function drawKeyCap(ctx: CanvasRenderingContext2D, cx: number, cy: number, label: string, hot: boolean): number {
+  const cw = capWidth(label);
+  ctx.fillStyle = hot ? 'rgba(255,210,63,0.16)' : 'rgba(242,244,255,0.08)';
+  ctx.fillRect(cx, cy - 6, cw, 10);
+  ctx.strokeStyle = hot ? 'rgba(255,210,63,0.85)' : 'rgba(242,244,255,0.3)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(cx + 0.5, cy - 5.5, cw - 1, 9);
+  ctx.fillStyle = hot ? '#ffd23f' : 'rgba(242,244,255,0.6)';
+  ctx.font = 'bold 7px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText(label, cx + cw / 2, cy + 2);
+  ctx.textAlign = 'left';
+  return cw;
+}
+
+/**
+ * Right-hand cluster: what the candy dots buy, which key spends them, which
+ * item is held and which key uses it. Two labelled rows so the bar reads
+ * "BOOST [W] 6 dots" over "PUFF [SHIFT]" without guessing.
+ */
+export function drawPickupCluster(
+  ctx: CanvasRenderingContext2D,
+  focus: Racer,
+  x: number,
+  y: number,
+  w: number,
+): void {
+  const boostKey = focus.slot === 0 ? 'W' : '↑';
+  const itemKey = focus.slot === 0 ? 'SHIFT' : 'ENTER';
+  const ready = focus.candy >= CANDY.cost;
   const dotR = 2.6;
-  const x0 = x + w - 8 - 5 * 7;
+  const dotsW = 5 * 7;
+  const boostW = 26; // 'BOOST' at bold 8px monospace
+
+  // Row 1: dots, BOOST label, boost key cap.
+  let cx = x + w - 6 - capWidth(boostKey);
+  const cy1 = y + 11;
+  drawKeyCap(ctx, cx, cy1, boostKey, ready);
+  cx -= 4 + boostW;
+  ctx.font = 'bold 8px monospace';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = ready ? '#ffd23f' : 'rgba(242,244,255,0.55)';
+  ctx.fillText(`BOOST ${focus.candy}/${CANDY.cost}`, cx - boostW + 4, cy1 + 3);
+  cx -= 4 + dotsW;
   for (let i = 0; i < 6; i++) {
     ctx.beginPath();
-    ctx.arc(x0 + i * 7, y + 10, dotR, 0, Math.PI * 2);
+    ctx.arc(cx + 3 + i * 7, cy1, dotR, 0, Math.PI * 2);
     if (i < focus.candy) {
       ctx.fillStyle = '#ff6b81';
       ctx.fill();
@@ -66,26 +117,65 @@ export function drawHudBar(
       ctx.stroke();
     }
   }
-  // Held item box.
-  const ix = x + w - 20;
-  ctx.strokeStyle = 'rgba(242,244,255,0.5)';
+
+  // Row 2: held item icon, name and its key cap.
+  cx = x + w - 6 - capWidth(itemKey);
+  const cy2 = y + 24;
+  drawKeyCap(ctx, cx, cy2, itemKey, focus.item !== null);
+  const name = focus.item === 'puff' ? 'PUFF' : focus.item === 'shield' ? 'SHIELD' : 'NO ITEM';
+  const nameW = name.length * 4.8;
+  cx -= 4 + nameW;
+  ctx.font = 'bold 8px monospace';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = focus.item === null ? 'rgba(242,244,255,0.4)' : focus.item === 'shield' ? '#ffd23f' : '#eef3fb';
+  ctx.fillText(name, cx, cy2 + 3);
+  cx -= 4 + 12;
+  ctx.strokeStyle = focus.item === null ? 'rgba(242,244,255,0.3)' : 'rgba(242,244,255,0.6)';
   ctx.lineWidth = 1;
-  ctx.strokeRect(ix + 0.5, y + 16.5, 12, 11);
+  ctx.strokeRect(cx + 0.5, cy2 - 5.5, 12, 10);
   if (focus.item === 'puff') {
     ctx.fillStyle = '#eef3fb';
     ctx.beginPath();
-    ctx.arc(ix + 4, y + 23, 2.2, 0, Math.PI * 2);
-    ctx.arc(ix + 8, y + 22, 2.6, 0, Math.PI * 2);
+    ctx.arc(cx + 4, cy2, 2.2, 0, Math.PI * 2);
+    ctx.arc(cx + 8, cy2 - 1, 2.6, 0, Math.PI * 2);
     ctx.fill();
   } else if (focus.item === 'shield') {
     ctx.fillStyle = '#ffd23f';
     ctx.beginPath();
-    ctx.arc(ix + 6, y + 21, 3, Math.PI, 0);
-    ctx.lineTo(ix + 9, y + 24);
-    ctx.lineTo(ix + 3, y + 24);
+    ctx.arc(cx + 6, cy2 - 2, 3, Math.PI, 0);
+    ctx.lineTo(cx + 9, cy2 + 2);
+    ctx.lineTo(cx + 3, cy2 + 2);
     ctx.closePath();
     ctx.fill();
   }
+  ctx.textAlign = 'left';
+}
+
+/**
+ * Brief centre-of-view toast after a pickup or a spend, so a player learns
+ * what the item does at the moment they get it.
+ */
+export function drawItemToast(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  text: string,
+  alpha: number,
+): void {
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+  ctx.font = 'bold 11px monospace';
+  ctx.textAlign = 'center';
+  // Estimated width keeps the toast drawable on the stub ctx in tests.
+  const wBox = text.length * 6.6 + 20;
+  ctx.fillStyle = 'rgba(10, 14, 30, 0.75)';
+  ctx.fillRect(cx - wBox / 2, cy - 10, wBox, 18);
+  ctx.strokeStyle = 'rgba(255,210,63,0.7)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(cx - wBox / 2 + 0.5, cy - 9.5, wBox - 1, 17);
+  ctx.fillStyle = '#ffd23f';
+  ctx.fillText(text, cx, cy + 3);
+  ctx.restore();
   ctx.textAlign = 'left';
 }
 

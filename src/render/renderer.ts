@@ -16,7 +16,7 @@ import { ChaseCam } from './chase';
 import { interpRacer } from './three/racers3d';
 import { characterById } from '../game/roster';
 import { drawSledSprite, PALETTE } from './scene';
-import { drawHudBar, drawCountdown, drawBellBanner } from './hud';
+import { drawHudBar, drawCountdown, drawBellBanner, drawItemToast } from './hud';
 import { buildCourse, buildSky, buildLights, yawToCamera, makePickupMesh, type CourseRefs } from './three/course';
 import { DYNAMIC } from '../game/constants';
 import {
@@ -70,6 +70,9 @@ export class Renderer {
   private lights: THREE.Group;
   private snow = new Snowfall();
   private lastNow = -1;
+  /** Per-slot "you just picked this up" toast, keyed by human slot. */
+  private itemFlash: Array<{ text: string; until: number }> = [];
+  private lastItem: Array<string | null> = [];
   /** Billboards for the sim's roaming spots, matched by index. */
   private dynamicMeshes: THREE.Mesh[] = [];
   private sprites: RacerSprites;
@@ -348,6 +351,23 @@ export class Renderer {
       const r = rects[i];
       if (!r) return;
       drawHudBar(ctx, sim, focus, r.x, r.y, r.w);
+      // A toast when the held item changes, so the key and the effect are
+      // learned at pickup time, not only from the controls screen.
+      const slot = focus.slot;
+      const prev = this.lastItem[slot] ?? null;
+      const nowItem = focus.item ?? null;
+      if (prev !== nowItem) {
+        if (nowItem) {
+          const key = slot === 0 ? 'SHIFT' : 'ENTER';
+          const verb = nowItem === 'puff' ? 'TO THROW' : 'TO BLOCK A PUFF';
+          this.itemFlash[slot] = { text: `${nowItem.toUpperCase()}! ${key} ${verb}`, until: state.now + 2.6 };
+        }
+        this.lastItem[slot] = nowItem;
+      }
+      const flash = this.itemFlash[slot];
+      if (flash && state.now < flash.until) {
+        drawItemToast(ctx, r.x + r.w / 2, r.y + r.h - 26, flash.text, (flash.until - state.now) / 0.5);
+      }
     });
     if (humans.length > 1) {
       ctx.fillStyle = '#0b0e1d';

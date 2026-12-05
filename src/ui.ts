@@ -201,7 +201,24 @@ export class Ui {
       td(row, p1);
       td(row, p2);
     }
-    txt(panel, 'p', 'hint', 'Auto-accelerate is on. Braking tightens your turn. Either control set works in Solo.');
+    txt(panel, 'h2', null, 'POWER-UPS');
+    const pt = el('table', 'controls');
+    panel.appendChild(pt);
+    const phead = pt.createTHead().insertRow();
+    for (const t of ['Pickup', 'Use with', 'What it does']) th(phead, t);
+    const prows: Array<[string, string, string]> = [
+      ['Candy discs', 'W / ↑', 'Spend 3 peppermints for a burst of speed. The dots on your HUD bar count them.'],
+      ['Puff', 'Left Shift / Enter', 'A present grants one item. Thrown behind your sled; the first rival through it slows down.'],
+      ['Shield', 'Left Shift / Enter', 'Blocks one puff for five seconds. A hit consumes it.'],
+    ];
+    const pbody = pt.createTBody();
+    for (const [a, p1, p2] of prows) {
+      const row = pbody.insertRow();
+      td(row, a);
+      td(row, p1);
+      td(row, p2);
+    }
+    txt(panel, 'p', 'hint', 'Auto-accelerate is on. Braking tightens your turn. Either control set works in Solo. Roaming coins and presents appear at random places on the course.');
     const btns = el('div', 'btn-row');
     panel.appendChild(btns);
     button(btns, 'Start Race', () => this.cb.onStart(), 'primary');

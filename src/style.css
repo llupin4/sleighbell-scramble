@@ -66,6 +66,13 @@ body {
   letter-spacing: 2px;
 }
 
+.panel h2 {
+  margin: 20px 0 10px;
+  color: #ffd23f;
+  font-size: 16px;
+  letter-spacing: 2px;
+}
+
 .tagline {
   color: #aab3d9;
   margin: 0 0 18px;
