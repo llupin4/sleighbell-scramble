@@ -11,7 +11,7 @@
 
 import * as THREE from 'three';
 import { Track, HALF_W, BANK, type FeatureSpot } from '../../game/track';
-import { wx, wz, ws } from './convert';
+import { wx, wz, ws, groundGrid, groundL, groundY } from './convert';
 import { makePickupCanvas } from './pickupart';
 
 /** Deterministic rng, same generator the old chase world used. */
@@ -33,7 +33,8 @@ export interface TreeSpot {
 export function makeTrees(track: Track): TreeSpot[] {
   const rng = seededRng(20261224);
   const trees: TreeSpot[] = [];
-  const n = 30;
+  // One fir every 36px of course, so a longer course keeps its forest.
+  const n = Math.max(12, Math.round(track.length / 36));
   for (let i = 0; i < n; i++) {
     const s = ((i + rng() * 0.7) / n) * track.length;
     const side = i % 2 === 0 ? -1 : 1;
@@ -101,9 +102,57 @@ function frame(track: Track, s: number) {
 }
 
 /**
+ * The snow field as real terrain: a grid over the course's neighbourhood,
+ * displaced by the elevation profile. Outside the ridge it is flat, so it
+ * meets the far plain without a seam.
+ */
+export function buildTerrain(track: Track): THREE.Mesh {
+  // The grid lives in convert.ts so the road can read the same surface.
+  const { x0, y0, step, cols, rows, h: heights } = groundGrid(track);
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const snow = new THREE.Color(COLORS.snow);
+  // High ground takes a cooler tint, so a crest reads as altitude without a texture.
+  const high = new THREE.Color(COLORS.bankB);
+  const peak = Math.max(1, ...track.heights);
+  const c = new THREE.Color();
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < cols; i++) {
+      const h = heights[j * cols + i];
+      positions.push(wx(x0 + i * step), h, wz(y0 + j * step));
+      c.copy(snow).lerp(high, 0.3 * Math.min(1, h / ws(peak)));
+      colors.push(c.r, c.g, c.b);
+    }
+  }
+  const indices: number[] = [];
+  for (let j = 0; j < rows - 1; j++) {
+    for (let i = 0; i < cols - 1; i++) {
+      const a = j * cols + i;
+      const b = a + 1;
+      const d = a + cols;
+      const e = d + 1;
+      indices.push(a, d, b, b, d, e);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(
+    geo,
+    new THREE.MeshLambertMaterial({ vertexColors: true }),
+  );
+  mesh.name = 'terrain';
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/**
  * Build a ribbon mesh along the track: for every arc step, two edges at
  * (lat0, y0) and (lat1, y1), stitched into quads. Optional per-step colour
- * alternation (vertex colors) sells speed without textures.
+ * alternation (vertex colors) sells speed without textures. followElev lifts
+ * the whole ribbon by the course height at each step, so the road climbs.
  */
 function ribbon(
   track: Track,
@@ -117,6 +166,8 @@ function ribbon(
     altColor?: number;
     altPeriod?: number; // arc px per colour patch
     closed?: boolean;
+    /** Ride the course's elevation profile instead of sitting flat. */
+    followElev?: boolean;
   },
 ): THREE.Mesh {
   const { s0 = 0, s1 = track.length, step, lat0, lat1, y0, y1 } = opts;
@@ -134,14 +185,24 @@ function ribbon(
     const sb = s0 + (span * (i + 1)) / steps;
     const a = frame(track, sa);
     const b = frame(track, sb);
+    // Each edge rides the snow field under *it*, not the centreline profile:
+    // on the inside of a curve the nearest bit of course is not at this arc
+    // length, so a profile-height road sinks into its own bank. Sampling the
+    // same surface the terrain mesh draws keeps them glued together.
+    const lift = (fx: number, fz: number, nx: number, nz: number, lat: number): number =>
+      opts.followElev ? groundY(track, fx + nx * ws(lat), fz + nz * ws(lat)) : 0;
+    const ha0 = lift(a.x, a.z, a.nx, a.nz, lat0);
+    const ha1 = lift(a.x, a.z, a.nx, a.nz, lat1);
+    const hb0 = lift(b.x, b.z, b.nx, b.nz, lat0);
+    const hb1 = lift(b.x, b.z, b.nx, b.nz, lat1);
     const patch = opts.altColor !== undefined && Math.floor(sa / (opts.altPeriod ?? 40)) % 2 === 1;
     ca.copy(patch ? cB : cA);
     cb.copy(patch ? cA : cB);
     const v = [
-      [a.x + a.nx * ws(lat0), y0, a.z + a.nz * ws(lat0)],
-      [a.x + a.nx * ws(lat1), y1, a.z + a.nz * ws(lat1)],
-      [b.x + b.nx * ws(lat1), y1, b.z + b.nz * ws(lat1)],
-      [b.x + b.nx * ws(lat0), y0, b.z + b.nz * ws(lat0)],
+      [a.x + a.nx * ws(lat0), y0 + ha0, a.z + a.nz * ws(lat0)],
+      [a.x + a.nx * ws(lat1), y1 + ha1, a.z + a.nz * ws(lat1)],
+      [b.x + b.nx * ws(lat1), y1 + hb1, b.z + b.nz * ws(lat1)],
+      [b.x + b.nx * ws(lat0), y0 + hb0, b.z + b.nz * ws(lat0)],
     ];
     const col = [ca, ca, cb, cb];
     // Two triangles: 0,1,2 and 0,2,3 (winding chosen for +Y normals).
@@ -308,14 +369,23 @@ export function buildCourse(track: Track): CourseRefs {
   const group = new THREE.Group();
   const L = track.length;
 
-  // Snow field: big enough to read at speed and to reach the horizon.
-  const ground = new THREE.Mesh(
+  // Snow height in logical px: landmarks stand on the same surface the
+  // terrain mesh draws, not on a separate estimate.
+  const ground = (lx: number, ly: number): number => groundL(track, lx, ly);
+  // ... and the same height in world units for the world-space placements.
+  const snow = (x: number, z: number): number => groundY(track, x, z);
+
+  // The far plain: big enough to read at speed and to reach the horizon. The
+  // terrain patch below covers the neighbourhood of the course and meets it at
+  // the same height, so a hill rises out of flat snow without a seam.
+  const flat = new THREE.Mesh(
     new THREE.PlaneGeometry(ws(1400), ws(1000)),
     new THREE.MeshLambertMaterial({ color: COLORS.snow }),
   );
-  ground.rotation.x = -Math.PI / 2;
-  ground.receiveShadow = true;
-  group.add(ground);
+  flat.rotation.x = -Math.PI / 2;
+  flat.position.y = -0.05;
+  flat.receiveShadow = true;
+  group.add(flat, buildTerrain(track));
 
   // Groomed lavender road with alternating shading patches.
   const road = ribbon(track, {
@@ -323,7 +393,9 @@ export function buildCourse(track: Track): CourseRefs {
     lat0: -HALF_W, lat1: HALF_W,
     y0: ws(0.3), y1: ws(0.3),
     color: COLORS.road, altColor: COLORS.roadAlt, altPeriod: 22,
+    followElev: true,
   });
+  road.name = 'road';
   group.add(road);
 
   // Snowbanks: raised, beveled, alternating patches. Both sides. The bank
@@ -336,11 +408,13 @@ export function buildCourse(track: Track): CourseRefs {
       step: 6,
       lat0: inner, lat1: crest, y0: ws(0.3), y1: ws(2.6),
       color: COLORS.bankA, altColor: COLORS.bankB, altPeriod: 46,
+      followElev: true,
     }));
     group.add(ribbon(track, {
       step: 6,
       lat0: crest, lat1: outer, y0: ws(2.6), y1: ws(0.4),
       color: COLORS.bankB, altColor: COLORS.bankA, altPeriod: 46,
+      followElev: true,
     }));
   }
 
@@ -354,7 +428,7 @@ export function buildCourse(track: Track): CourseRefs {
     );
     ice.scale.set(ws(p.rx), 1, ws(p.ry));
     ice.rotation.x = -Math.PI / 2;
-    ice.position.set(wx(p.x), ws(0.3), wz(p.y));
+    ice.position.set(wx(p.x), ws(0.3 + ground(p.x, p.y)), wz(p.y));
     ice.receiveShadow = true;
     group.add(ice);
 
@@ -365,21 +439,22 @@ export function buildCourse(track: Track): CourseRefs {
     );
     lip.scale.set(ws(p.rx), ws(p.ry), 1);
     lip.rotation.x = -Math.PI / 2 + 0.26;
-    lip.position.set(wx(p.x), ws(0.9), wz(p.y));
+    lip.position.set(wx(p.x), ws(0.9 + ground(p.x, p.y)), wz(p.y));
     group.add(lip);
 
     // Pale cracks: a handful of short lines across the ice.
     {
       const rng = seededRng(777);
       const pts: number[] = [];
+      const crackY = ws(0.2 + ground(p.x, p.y));
       for (let i = 0; i < 6; i++) {
         const a = rng() * Math.PI * 2;
         const r0 = ws(p.rx) * (0.15 + rng() * 0.3);
         const r1 = ws(p.rx) * (0.55 + rng() * 0.35);
         const a2 = a + (rng() - 0.5) * 0.5;
         pts.push(
-          wx(p.x) + Math.cos(a) * r0, ws(0.2), wz(p.y) + Math.sin(a) * r0 * (p.ry / p.rx),
-          wx(p.x) + Math.cos(a2) * r1, ws(0.2), wz(p.y) + Math.sin(a2) * r1 * (p.ry / p.rx),
+          wx(p.x) + Math.cos(a) * r0, crackY, wz(p.y) + Math.sin(a) * r0 * (p.ry / p.rx),
+          wx(p.x) + Math.cos(a2) * r1, crackY, wz(p.y) + Math.sin(a2) * r1 * (p.ry / p.rx),
         );
       }
       const geo = new THREE.BufferGeometry();
@@ -399,11 +474,13 @@ export function buildCourse(track: Track): CourseRefs {
       const s = (i / n) * L;
       const f = frame(track, s);
       const lat = -(HALF_W + BANK * 0.8);
+      const px = f.x + f.nx * ws(lat);
+      const pz = f.z + f.nz * ws(lat);
       const post = new THREE.Mesh(postGeo, postMat);
-      post.position.set(f.x + f.nx * ws(lat), ws(3), f.z + f.nz * ws(lat));
+      post.position.set(px, ws(3) + snow(px, pz), pz);
       post.castShadow = true;
       const cap = new THREE.Mesh(capGeo, capMat);
-      cap.position.set(post.position.x, ws(6.1), post.position.z);
+      cap.position.set(post.position.x, ws(6.1) + snow(px, pz), post.position.z);
       group.add(post, cap);
     }
   }
@@ -419,7 +496,9 @@ export function buildCourse(track: Track): CourseRefs {
   for (const t of makeTrees(track)) {
     const tree = makeTree(t.size, treeMats);
     const f = frame(track, t.s);
-    tree.position.set(f.x + f.nx * ws(t.lat), 0, f.z + f.nz * ws(t.lat));
+    const tx = f.x + f.nx * ws(t.lat);
+    const tz = f.z + f.nz * ws(t.lat);
+    tree.position.set(tx, snow(tx, tz), tz);
     tree.rotation.y = (t.s * 0.7) % (Math.PI * 2);
     trees.add(tree);
   }
@@ -431,7 +510,7 @@ export function buildCourse(track: Track): CourseRefs {
   const towerSpot = track.sceneryOf('tower');
   if (towerSpot) {
     const tower = makeClocktower();
-    tower.position.set(wx(towerSpot.x), 0, wz(towerSpot.y));
+    tower.position.set(wx(towerSpot.x), ws(ground(towerSpot.x, towerSpot.y)), wz(towerSpot.y));
     // Face the +z clock dial toward the point the def names.
     tower.rotation.y = Math.atan2(
       wx(towerSpot.faceX) - wx(towerSpot.x), wz(towerSpot.faceY) - wz(towerSpot.y),
@@ -443,7 +522,9 @@ export function buildCourse(track: Track): CourseRefs {
   const workshopSpot = track.sceneryOf('workshop');
   if (workshopSpot) {
     const workshop = makeWorkshop();
-    workshop.position.set(wx(workshopSpot.x), 0, wz(workshopSpot.y));
+    workshop.position.set(
+      wx(workshopSpot.x), ws(ground(workshopSpot.x, workshopSpot.y)), wz(workshopSpot.y),
+    );
     group.add(workshop);
     windows.push(workshop.userData.windows);
   }
@@ -480,7 +561,7 @@ export function buildCourse(track: Track): CourseRefs {
     // rotation.y = γ maps local +x to (cos γ, -sin γ) in (x, z); pick γ so it
     // lands on the road normal.
     seam.rotation.y = Math.atan2(-f0.nz, f0.nx);
-    seam.position.set(f0.x, ws(0.36), f0.z);
+    seam.position.set(f0.x, ws(0.36) + snow(f0.x, f0.z), f0.z);
     group.add(seam);
   }
 
@@ -494,7 +575,7 @@ export function buildCourse(track: Track): CourseRefs {
     );
     bar.rotation.x = -Math.PI / 2;
     bar.rotation.z = -Math.atan2(f.tz, f.tx);
-    bar.position.set(f.x, ws(0.34), f.z);
+    bar.position.set(f.x, ws(0.34) + snow(f.x, f.z), f.z);
     group.add(bar);
   }
 
@@ -508,6 +589,7 @@ export function buildCourse(track: Track): CourseRefs {
     s0, s1, step: 4,
     lat0: stripLat - 11, lat1: stripLat + 11,
     y0: ws(0.42), y1: ws(0.42),
+    followElev: true,
   });
   strip.material = boostMat;
   group.add(strip);
@@ -536,19 +618,19 @@ export function buildCourse(track: Track): CourseRefs {
       // Tip starts at (0, -1) in (x, z); yaw β sends it to (tx, tz) when
       // sin β = -tx and cos β = -tz.
       chev.rotation.y = Math.atan2(-f.tx, -f.tz);
-      chev.position.set(
-        f.x + f.nx * ws(stripLat), ws(0.5), f.z + f.nz * ws(stripLat),
-      );
+      const cx = f.x + f.nx * ws(stripLat);
+      const cz = f.z + f.nz * ws(stripLat);
+      chev.position.set(cx, ws(0.5) + snow(cx, cz), cz);
       group.add(chev);
     }
   }
 
-  // Pickups: three peppermints on the wide line, one present on the top
-  // straight. Meshes are positioned from the same FeatureSpots the sim uses.
+  // Pickups, positioned from the same FeatureSpots the sim uses and resting on
+  // the snow under them.
   const spots: CourseRefs['spots'] = [];
   for (const spot of track.candySpots) {
     const mesh = makePickupMesh('candy');
-    mesh.position.set(wx(spot.x), ws(4.6), wz(spot.y));
+    mesh.position.set(wx(spot.x), ws(4.6) + snow(wx(spot.x), wz(spot.y)), wz(spot.y));
     mesh.userData.baseY = mesh.position.y;
     group.add(mesh);
     spots.push({ mesh, spot, kind: 'candy' });
@@ -556,7 +638,7 @@ export function buildCourse(track: Track): CourseRefs {
   for (const spot of track.presentSpots) {
     const mesh = makePickupMesh('present');
     // Plane centres sit half a box height above the snow.
-    mesh.position.set(wx(spot.x), ws(4.5), wz(spot.y));
+    mesh.position.set(wx(spot.x), ws(4.5) + snow(wx(spot.x), wz(spot.y)), wz(spot.y));
     mesh.userData.baseY = mesh.position.y;
     group.add(mesh);
     spots.push({ mesh, spot, kind: 'present' });

@@ -9,7 +9,7 @@
 
 import { Track } from '../../game/track';
 import type { ChaseState } from '../chase';
-import { toWorld, S } from './convert';
+import { groundY, toWorld, S } from './convert';
 
 export const CAM3D = {
   /** Camera height above the snow, world units. */
@@ -42,9 +42,14 @@ export function chasePose(track: Track, state: ChaseState): CamPose {
   // Look ahead of the camera, eased back toward the camera's own lateral so
   // the view swings into the bend without throwing the sled off-centre.
   // state.s is in logical pixels, so the world-unit look-ahead converts via S.
+  const ahead = state.s + CAM3D.lookAhead / S;
   const target = trackPointWorld(
-    track, state.s + CAM3D.lookAhead / S, state.lat * 0.55, CAM3D.lookHeight,
+    track, ahead, state.lat * 0.55, CAM3D.lookHeight,
   );
+  // Heights come from the snow field itself, so the camera rides a crest
+  // instead of sinking into it and looking up a climb.
+  pos.y += groundY(track, pos.x, pos.z);
+  target.y += groundY(track, target.x, target.z);
   return { pos, target };
 }
 

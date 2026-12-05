@@ -55,6 +55,21 @@ export const COLLIDE = {
   bumpSpeed: 10,
 };
 
+/**
+ * Hill grades. A course's elevation profile is shape; this is the price of
+ * it. A climb costs top speed and a descent gives a little back, bounded so a
+ * steep hill can never stall a sled or turn a crest into a launch. Flat
+ * courses have no grade at all and are untouched by these numbers.
+ */
+export const GRADE = {
+  /** Top-speed change per unit of grade: a 0.2 climb costs 7% of top speed. */
+  effect: 0.35,
+  /** Slowest a climb may take a sled. */
+  minMult: 0.86,
+  /** Quickest a descent may take one; gravity is not a boost strip. */
+  maxMult: 1.12,
+};
+
 export const BOOST = {
   /** Multiplier on normal top speed. */
   mult: 1.4,

@@ -7,7 +7,7 @@
 // letterboxed rectangle.
 
 import { VIEW_W, VIEW_H } from '../game/track';
-import { wx, wz, ws } from './three/convert';
+import { surfaceY, wx, wz, ws } from './three/convert';
 import type { Track } from '../game/track';
 import type { Sim, Racer, ItemKind } from '../game/sim';
 import * as THREE from 'three';
@@ -420,7 +420,12 @@ export class Renderer {
       const available = !!spot && spot.respawnAt < 0;
       mesh.visible = available;
       if (!available || !spot) return;
-      mesh.position.set(wx(spot.x), (mesh.userData.baseY as number) + Math.sin(now * 3 + spot.x) * 0.25, wz(spot.y));
+      const baseY = mesh.userData.baseY as number;
+      mesh.position.set(
+        wx(spot.x),
+        baseY + surfaceY(this.track, spot.x, spot.y) + Math.sin(now * 3 + spot.x) * 0.25,
+        wz(spot.y),
+      );
     });
     this.sprites.update(sim, alpha, now);
     this.puffs.update(sim);

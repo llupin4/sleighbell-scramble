@@ -35,6 +35,14 @@ export type Scenery =
   | { kind: 'tower'; x: number; y: number; faceX: number; faceY: number }
   | { kind: 'workshop'; x: number; y: number };
 
+/** One height control point of a course's elevation profile. */
+export interface ElevPoint {
+  /** Fraction of the lap, 0..1. Points must be listed in this order. */
+  at: number;
+  /** Height above the plain, in logical pixels. */
+  h: number;
+}
+
 /** A pickup spot, given as a fraction of the lap and a lateral offset. */
 export interface SpotDef {
   /** Fraction of the lap, 0..1. */
@@ -65,6 +73,13 @@ export interface TrackDef {
   gates?: number[];
   /** Landmarks beside the course, for the 3D scenery. */
   scenery?: Scenery[];
+  /**
+   * Elevation profile: a height at fractions of the lap. Heights are logical
+   * pixels above the plain and the profile wraps, so the last point blends
+   * into the first. Omit it for a flat course; the profile only decides the
+   * shape of the hills, the driving cost of a climb lives in GRADE.
+   */
+  elev?: ElevPoint[];
   /** Race length choices; the race stays near two minutes per course. */
   laps: { options: number[]; def: number };
 }
@@ -156,6 +171,8 @@ export const CLOCKTOWER_COMMON: TrackDef = {
   // Mystery present on the top straight, just past the workshop.
   presents: [{ at: 0.56, lat: 0 }],
   gates: DEFAULT_GATES,
+  // Flat: the Common is a millpond loop, so its hills are the snow banks.
+  elev: [],
   scenery: [
     { kind: 'pond', x: 445, y: 204, rx: 55, ry: 46 },
     { kind: 'tower', x: 599, y: 118, faceX: 455, faceY: 150 },
@@ -188,6 +205,8 @@ export class Track {
   readonly presentSpots: FeatureSpot[] = [];
   /** Landmarks beside the course. */
   readonly scenery: Scenery[];
+  /** Height above the plain at every sample, in logical pixels. */
+  readonly heights: number[] = [];
 
   constructor(def: TrackDef = CLOCKTOWER_COMMON) {
     this.def = def;
@@ -215,6 +234,7 @@ export class Track {
       s += d;
     }
     this.length = s;
+    for (const q of this.samples) this.heights.push(this.elevAtFrac(q.s / s));
 
     const L = this.length;
     // Sector gates: the finish plus three lines spread around the loop.
@@ -252,6 +272,45 @@ export class Track {
         lat: p.lat,
       });
     }
+  }
+
+  /**
+   * Height of the elevation profile at a fraction of the lap. Smoothstep
+   * between control points: the grade peaks between two crests instead of
+   * spiking at each one, so a hill reads as a hill and not a kink.
+   */
+  private elevAtFrac(f: number): number {
+    const pts = this.def.elev;
+    if (!pts || pts.length === 0) return 0;
+    if (pts.length === 1) return pts[0].h;
+    const w = ((f % 1) + 1) % 1;
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i];
+      const b = pts[(i + 1) % pts.length];
+      // The last segment wraps past 1.0 back onto the first control point.
+      const bAt = i + 1 < pts.length ? b.at : b.at + 1;
+      if (w < a.at || w > bAt) continue;
+      const t = bAt === a.at ? 0 : (w - a.at) / (bAt - a.at);
+      const u = t * t * (3 - 2 * t);
+      return a.h + (b.h - a.h) * u;
+    }
+    // Before the first control point: hold its height until the profile starts.
+    return pts[0].h;
+  }
+
+  /** Height above the plain at arc length s, in logical pixels. */
+  elevAt(s: number): number {
+    return this.elevAtFrac(s / this.length);
+  }
+
+  /**
+   * Grade along the racing direction at arc length s: rise over run, positive
+   * uphill. Central difference over GRADE_SPAN px, so one bumpy sample cannot
+   * make a sled lurch.
+   */
+  gradeAt(s: number): number {
+    const span = 6;
+    return (this.elevAt(s + span) - this.elevAt(s - span)) / (2 * span);
   }
 
   /** The first landmark of a kind, when the course has one. */

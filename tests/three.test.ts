@@ -8,7 +8,7 @@
 
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
-import { Track, HALF_W } from '../src/game/track';
+import { Track, HALF_W, CLOCKTOWER_COMMON } from '../src/game/track';
 import { buildCourse, buildSky, buildLights } from '../src/render/three/course';
 import { chasePose, CAM3D } from '../src/render/three/camera3d';
 import { pickFrame, interpRacer, rear34Variant } from '../src/render/three/racers3d';
@@ -16,7 +16,7 @@ import { splitRects } from '../src/render/renderer';
 import { drawHudBar, drawCountdown, drawBellBanner, drawItemToast, hudScale } from '../src/render/hud';
 import { drawMinimap } from '../src/render/minimap';
 import { drawPeppermint2D, drawPresent2D } from '../src/render/three/pickupart';
-import { wx, wz, ws } from '../src/render/three/convert';
+import { TERRAIN_STEP, groundY, wx, wz, ws } from '../src/render/three/convert';
 import { ChaseCam } from '../src/render/chase';
 import { SIM } from '../src/game/constants';
 import { makeSim } from './helpers';
@@ -117,7 +117,111 @@ describe('three course generation', () => {
       expect(kind).toBe(track.candySpots.includes(spot) ? 'candy' : 'present');
       expect(mesh.position.x).toBeCloseTo(wx(spot.x), 5);
       expect(mesh.position.z).toBeCloseTo(wz(spot.y), 5);
+      // Resting on the snow under them, not on a flat Y=0.
+      expect(mesh.position.y).toBeGreaterThan(ws(4));
     }
+  });
+});
+
+// ---- terrain ------------------------------------------------------------------
+
+describe('course terrain', () => {
+  /** The displaced snow field, named by the course builder. */
+  function terrainOf(track: Track): THREE.Mesh {
+    const found = buildCourse(track).group.getObjectByName('terrain') as THREE.Mesh;
+    expect(found).toBeDefined();
+    return found;
+  }
+
+  it('leaves a flat course on the plain', () => {
+    const terrain = terrainOf(new Track());
+    const pos = terrain.geometry.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) {
+      expect(pos.getY(i)).toBeCloseTo(0, 6);
+    }
+  });
+
+  it('raises the snow to the height the profile asks for', () => {
+    const hilly = new Track({
+      ...CLOCKTOWER_COMMON,
+      id: 'test-hills',
+      elev: [{ at: 0, h: 0 }, { at: 0.35, h: 40 }, { at: 0.7, h: 0 }],
+    });
+    const terrain = terrainOf(hilly);
+    const pos = terrain.geometry.getAttribute('position');
+    let maxY = -Infinity;
+    let above = 0;
+    for (let i = 0; i < pos.count; i++) {
+      maxY = Math.max(maxY, pos.getY(i));
+      if (pos.getY(i) > ws(1)) above++;
+    }
+    // The ridge reaches the profile's peak and covers real ground.
+    expect(maxY).toBeCloseTo(ws(40), 1);
+    expect(above).toBeGreaterThan(50);
+    // And it comes back down to the plain at the edges of the patch.
+    expect(pos.getY(0)).toBeCloseTo(0, 6);
+  });
+
+  it('keeps the road out of the snow it is cut into', () => {
+    // A hill is a plateau the road is laid on. Both surfaces are drawn from
+    // one sampler, but the terrain is a 10px grid and the road a 6px ribbon,
+    // so check the two meshes against each other the way the GPU sees them:
+    // no snow vertex may sit above the road beneath it.
+    const hilly = new Track({
+      ...CLOCKTOWER_COMMON,
+      id: 'test-hills',
+      elev: [{ at: 0, h: 0 }, { at: 0.25, h: 44 }, { at: 0.55, h: 6 }, { at: 0.8, h: 30 }],
+    });
+    const course = buildCourse(hilly);
+    const terrain = course.group.getObjectByName('terrain') as THREE.Mesh;
+    const road = course.group.getObjectByName('road') as THREE.Mesh;
+    const pos = terrain.geometry.getAttribute('position');
+    terrain.geometry.computeBoundingBox();
+    const bb = terrain.geometry.boundingBox!;
+    const cell = ws(TERRAIN_STEP);
+    const nx = Math.round((bb.max.x - bb.min.x) / cell) + 1;
+    const nz = Math.round((bb.max.z - bb.min.z) / cell) + 1;
+    const snowAt = (x: number, z: number): number => {
+      const fx = (x - bb.min.x) / cell;
+      const fz = (z - bb.min.z) / cell;
+      const i = Math.max(0, Math.min(nx - 2, Math.floor(fx)));
+      const j = Math.max(0, Math.min(nz - 2, Math.floor(fz)));
+      const tx = Math.max(0, Math.min(1, fx - i));
+      const tz = Math.max(0, Math.min(1, fz - j));
+      const a = pos.getY(j * nx + i);
+      const b = pos.getY(j * nx + i + 1);
+      const c = pos.getY((j + 1) * nx + i);
+      const d = pos.getY((j + 1) * nx + i + 1);
+      return (a * (1 - tx) + b * tx) * (1 - tz) + (c * (1 - tx) + d * tx) * tz;
+    };
+    const rp = road.geometry.getAttribute('position');
+    let worst = -Infinity;
+    for (let i = 0; i < rp.count; i++) {
+      worst = Math.max(worst, snowAt(rp.getX(i), rp.getZ(i)) - rp.getY(i));
+    }
+    expect(worst).toBeLessThanOrEqual(0);
+  });
+
+  it('lifts the chase camera over a crest', () => {
+    const hilly = new Track({
+      ...CLOCKTOWER_COMMON,
+      id: 'test-hills',
+      elev: [{ at: 0, h: 0 }, { at: 0.35, h: 40 }, { at: 0.7, h: 0 }],
+    });
+    const flatCam = new ChaseCam(640, 360);
+    const flatSm = track.sampleAt(track.length * 0.35);
+    flatCam.update(track, { x: flatSm.x, y: flatSm.y }, 0);
+    expect(chasePose(track, flatCam.state).pos.y).toBeCloseTo(CAM3D.height, 6);
+
+    // The camera trails the racer, so measure against the snow under it.
+    const cam = new ChaseCam(640, 360);
+    const sm = hilly.sampleAt(0.35 * hilly.length);
+    cam.update(hilly, { x: sm.x, y: sm.y }, 0);
+    const pose = chasePose(hilly, cam.state);
+    // Heights come from the snow field, so up on the hill the camera sits
+    // well above the plain a flat course would put it on.
+    expect(pose.pos.y).toBeGreaterThan(CAM3D.height + ws(10));
+    expect(groundY(hilly, wx(sm.x), wz(sm.y))).toBeGreaterThan(ws(10));
   });
 });
 

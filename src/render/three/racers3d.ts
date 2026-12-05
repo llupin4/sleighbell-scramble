@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { shortestAngleDiff } from '../chase';
 import type { Racer, Sim } from '../../game/sim';
 import type { FrameName } from './spriteart';
-import { wx, wz, ws } from './convert';
+import { surfaceY, wx, wz, ws } from './convert';
 import { BELL } from '../../game/constants';
 
 /** World height of a sled sprite, units. Road is 24 units wide. */
@@ -222,7 +222,10 @@ class RacerSprite {
   /** Position + effect visibility from the current sim state. */
   update(sim: Sim, alpha: number, now: number): void {
     const r = interpRacer(this.find(sim), alpha);
-    this.group.position.set(wx(r.x), 0, wz(r.y));
+    // On the snow under them, so a sled climbs a crest with the course.
+    this.group.position.set(
+      wx(r.x), surfaceY(sim.track, r.x, r.y), wz(r.y),
+    );
     const boosting = sim.time < r.boostUntil;
     const slowed = sim.time < r.slowUntil;
     const shielded = sim.time < r.shieldUntil;
@@ -357,7 +360,7 @@ export class PuffClouds {
         return;
       }
       g.visible = true;
-      g.position.set(wx(puff.x), ws(4), wz(puff.y));
+      g.position.set(wx(puff.x), ws(4) + surfaceY(sim.track, puff.x, puff.y), wz(puff.y));
       const age = sim.time - puff.bornAt;
       const mat = (g.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial;
       mat.opacity = Math.max(0.15, 1 - age / 3);
@@ -405,7 +408,7 @@ export class SlingBalls {
         return;
       }
       g.visible = true;
-      g.position.set(wx(s.x), 0, wz(s.y));
+      g.position.set(wx(s.x), surfaceY(sim.track, s.x, s.y), wz(s.y));
       // +ws(2.9) rests the ball on the road ribbon when z is 0.
       g.children[0].position.y = ws(s.z) + ws(2.9);
       // The shadow shrinks as the lob climbs so height reads at a glance.
@@ -445,7 +448,7 @@ export class CookieCrumbs {
       const c = sim.cookies[i];
       g.visible = !!c;
       if (!c) return;
-      g.position.set(wx(c.x), 0, wz(c.y));
+      g.position.set(wx(c.x), surfaceY(sim.track, c.x, c.y), wz(c.y));
     });
   }
 }
@@ -480,7 +483,7 @@ export class BellRings {
       const t = b ? (sim.time - b.bornAt) / BELL.ringTime : 1;
       ring.visible = !!b && t < 1;
       if (!b || t >= 1) return;
-      ring.position.set(wx(b.x), ws(0.5), wz(b.y));
+      ring.position.set(wx(b.x), ws(0.5) + surfaceY(sim.track, b.x, b.y), wz(b.y));
       ring.scale.setScalar(ws(2) + (ws(BELL.radius) - ws(2)) * t);
       (ring.material as THREE.MeshBasicMaterial).opacity = 0.65 * (1 - t);
     });

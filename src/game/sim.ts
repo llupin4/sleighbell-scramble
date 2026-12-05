@@ -5,7 +5,7 @@
 import { Track, segmentsCross, HALF_W, BANK } from './track';
 import {
   SIM, RACE, SLED, BOOST, CANDY, PRESENT, PUFF, SHIELD, SLING, COOKIE, HOLLY, BELL, BOT, SCORE,
-  COLLIDE, DYNAMIC,
+  COLLIDE, DYNAMIC, GRADE,
 } from './constants';
 
 export type Phase = 'countdown' | 'racing' | 'finished';
@@ -386,8 +386,9 @@ export class Sim {
     const absLat = Math.abs(proj.lat);
     const inSnow = absLat > HALF_W;
 
-    // Target speed from all active effects.
-    let target = SLED.topSpeed * r.speedMult;
+    // Target speed from all active effects. The hill under the sled comes
+    // first: a climb costs top speed, a descent gives a little back.
+    let target = SLED.topSpeed * r.speedMult * gradeMult(t.gradeAt(proj.s));
     if (this.time < r.boostUntil) target *= BOOST.mult;
     if (braking) target *= SLED.brakeSpeedMult;
     // Holly Runners cancel the deep-snow drag; nothing else does.
@@ -849,6 +850,16 @@ export class Sim {
         return true;
     }
   }
+}
+
+/**
+ * Top-speed multiplier for a grade: positive (uphill) costs speed, negative
+ * (downhill) gives a little back, both bounded. Exported so the tuning can be
+ * tested without running a whole race.
+ */
+export function gradeMult(grade: number): number {
+  const m = 1 - grade * GRADE.effect;
+  return Math.max(GRADE.minMult, Math.min(GRADE.maxMult, m));
 }
 
 /** The present pool: all six powerups at equal chance. */
