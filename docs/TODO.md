@@ -17,7 +17,7 @@
 - [x] The "Finished" screen should stay up until the race fully concludes.
 - [x] Update "About" screen to include scoring updates.
 - [x] Revise the trees to look snow topped white all the time, they look brown in some scenes.
-- [ ] Fix the course map overlay: it fills the middle of the loop instead of leaving it clear, so the course reads as a solid blob and the pond inside it is hidden. `drawScenery()` in `src/render/minimap.ts` builds each ring with `beginPath()` per edge contour, which drops the first contour before the evenodd fill.
+- [x] Fix the course map overlay: it fills the middle of the loop instead of leaving it clear, so the course reads as a solid blob and the pond inside it is hidden. `drawScenery()` in `src/render/minimap.ts` builds each ring with `beginPath()` per edge contour, which drops the first contour before the evenodd fill.
 
 # New powerups
 - [x] **Snowball Sling** — Press the item button to lob one snowball straight ahead. It bounces once, then bursts on contact with a rival or on its next landing. A hit briefly slows the rival and kicks their sled sideways while they retain steering. Give the snowball a visible ground shadow so players can judge the bounce. Test a direct hit, a bank shot off the snow, and a clean dodge.
