@@ -7,7 +7,7 @@
 // letterboxed rectangle.
 
 import { VIEW_W, VIEW_H } from '../game/track';
-import { surfaceY, wx, wz, ws } from './three/convert';
+import { surfaceY, wx, wz, ws, groundY } from './three/convert';
 import type { Track } from '../game/track';
 import type { Sim, Racer, ItemKind } from '../game/sim';
 import * as THREE from 'three';
@@ -325,6 +325,24 @@ export class Renderer {
       }
       view.cam.updateMatrixWorld();
     });
+
+    // The shadow box is fixed at +/-160 world units, so it has to travel with
+    // the sled the camera follows: pinned to the world origin, a course that
+    // fills the view outruns the box and shadows pop out at its edges. Light
+    // and target slide together, lifted by the sled's snow height, so the sun
+    // direction stays exactly the preset's and the light never sinks into a
+    // crest. With two humans far apart the box follows the first slot.
+    const shadowFocus = humans[0];
+    if (shadowFocus) {
+      const { key } = this.lights.userData.lights as { key: THREE.DirectionalLight };
+      const f = interpRacer(shadowFocus, state.alpha);
+      const x = wx(f.x);
+      const z = wz(f.y);
+      const gy = groundY(this.track, x, z);
+      const base = TIME_PRESETS[this.cond.time].keyPos;
+      key.position.set(base[0] + x, base[1] + gy, base[2] + z);
+      key.target.position.set(x, gy, z);
+    }
 
     this.updateWorld(sim, state.now, state.alpha);
 

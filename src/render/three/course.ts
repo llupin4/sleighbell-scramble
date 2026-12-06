@@ -702,7 +702,9 @@ export function buildLights(): THREE.Group {
   const cam = key.shadow.camera;
   cam.left = -160; cam.right = 160; cam.top = 160; cam.bottom = -160;
   cam.near = 10; cam.far = 400;
-  g.add(hemi, key);
+  // The target rides in the graph so repositioning it (the shadow box follows
+  // the sled) updates its world matrix like any other object.
+  g.add(hemi, key, key.target);
   g.userData.lights = { hemi, key };
   return g;
 }

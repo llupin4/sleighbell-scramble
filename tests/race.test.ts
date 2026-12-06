@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { Sim, NO_INPUT, pointsFor, type Phase } from '../src/game/sim';
 import { makeSim, makeTrack, mulberry32, noInputs, placeBeforeGate, stageFinalLap, stepTimes } from './helpers';
-import { HALF_W } from '../src/game/track';
+import { HALF_W, TRACKS, Track } from '../src/game/track';
 import { RACE } from '../src/game/constants';
 
 describe('race clock', () => {
@@ -76,6 +76,69 @@ describe('full headless race', () => {
     expect(best).toBeGreaterThanOrEqual(15);
     expect(best).toBeLessThanOrEqual(30);
   });
+});
+
+describe('every course in the catalogue', () => {
+  // The catalogue verification pass: a full six-bot race on each course, checked
+  // for the four things a course has to get right: everybody finishes, the lap
+  // times stay in the tuning band, nobody gets stuck and is recovered off
+  // course, and the sector gates are crossed in order.
+  for (const [index, def] of TRACKS.entries()) {
+    it(`runs a clean six-bot race on ${def.id}`, () => {
+      const sim = new Sim(
+        new Track(def),
+        Array.from({ length: 6 }, () => ({
+          character: 'santa',
+          isHuman: false,
+          slot: -1,
+        })),
+        mulberry32(100 + index),
+        def.laps.def,
+      );
+      sim.phase = 'racing';
+
+      const lapTimes: number[] = [];
+      const lastLapAt = new Map<number, number>();
+      const lastSector = sim.racers.map(() => 0);
+      let recovers = 0;
+      let guard = 0;
+      // The course's own lap count at the 30s stall margin per lap.
+      const maxSteps = Math.ceil((def.laps.def * 30 + RACE.countdown + 5) * 60);
+      while ((sim.phase as Phase) !== 'finished' && guard++ < maxSteps) {
+        sim.step(sim.racers.map(() => ({ ...NO_INPUT })));
+        for (const ev of sim.events) {
+          if (ev.type === 'recover') recovers++;
+          if (ev.type === 'lap') {
+            lapTimes.push(sim.time - (lastLapAt.get(ev.racer) ?? 0));
+            lastLapAt.set(ev.racer, sim.time);
+          }
+        }
+        // Sector gates advance one at a time: 0->1->2->3, then the lap wraps
+        // back to 0. Any other jump would mean a gate skipped or repeated.
+        sim.racers.forEach((r, i) => {
+          if (r.sectorsDone !== lastSector[i]) {
+            expect((r.sectorsDone - lastSector[i] + 4) % 4).toBe(1);
+            lastSector[i] = r.sectorsDone;
+          }
+        });
+        sim.events.length = 0;
+      }
+
+      expect(sim.phase).toBe('finished');
+      expect(sim.results.length).toBe(6);
+      for (const r of sim.racers) expect(r.laps).toBe(sim.lapsTarget);
+      expect(recovers).toBe(0);
+
+      // Tuning band: 18-24s is the clean-lap target and bots wander, so every
+      // completed lap still has to land inside the wider guard band the
+      // Clocktower race above uses.
+      expect(lapTimes.length).toBe(6 * def.laps.def);
+      for (const t of lapTimes) {
+        expect(t).toBeGreaterThanOrEqual(15);
+        expect(t).toBeLessThanOrEqual(30);
+      }
+    });
+  }
 });
 
 describe('lap-based finish', () => {
