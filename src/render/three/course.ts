@@ -11,7 +11,7 @@
 
 import * as THREE from 'three';
 import { Track, HALF_W, BANK, type FeatureSpot } from '../../game/track';
-import { wx, wz, ws, groundGrid, groundL, groundY } from './convert';
+import { wx, wz, ws, groundGrid, groundL, groundY, groundNormal } from './convert';
 import { makePickupCanvas } from './pickupart';
 
 /** Deterministic rng, same generator the old chase world used. */
@@ -59,6 +59,11 @@ export interface CourseRefs {
   windows: THREE.MeshBasicMaterial[];
   /** Shared fir materials: the conditions preset re-tints the forest. */
   firs: { low: THREE.MeshLambertMaterial; top: THREE.MeshBasicMaterial };
+  /** Meshes laid on the snow: road, banks, boost strip and chevrons; the
+   *  finish checker and gate bands live on the road's own vertices. Tests
+   *  assert every vertex of these clears the drawn snow, so an overlay can
+   *  never sink into a slope again. */
+  overlays: THREE.Object3D[];
 }
 
 const COLORS = {
@@ -168,52 +173,111 @@ function ribbon(
     closed?: boolean;
     /** Ride the course's elevation profile instead of sitting flat. */
     followElev?: boolean;
+    /** Lateral quad rows: one flat quad per band. A single quad spanning the
+     *  whole width is a straight chord under curved snow, so its middle
+     *  sinks through a crest even when both edges ride the surface. */
+    latRows?: number;
+    /** Per-vertex rgb override for course markings (sector gate bands).
+     *  Painted on the road's own vertices: a mark built as its own mesh sits
+     *  a hair above or below the drawn snow and either clips into it or
+     *  hides under it, while painted vertices cannot. */
+    paint?: (s: number, lat: number) => [number, number, number] | null;
+    /** Crisp checker cells appended as duplicated vertices over [s0, s1).
+     *  The road grid shares vertices between neighbouring cells, so per-
+     *  vertex colours interpolate across cell boundaries and read as smooth
+     *  folds at grazing angles; own vertices per cell keep the checker hard. */
+    checker?: {
+      s0: number; s1: number; cellS: number; cellLat: number;
+      a: THREE.Color; b: THREE.Color;
+    };
   },
 ): THREE.Mesh {
   const { s0 = 0, s1 = track.length, step, lat0, lat1, y0, y1 } = opts;
   const closed = opts.closed ?? (s0 === 0 && s1 >= track.length);
-  const positions: number[] = [];
-  const colors: number[] = [];
-  const cA = new THREE.Color(opts.color ?? COLORS.road);
-  const cB = new THREE.Color(opts.altColor ?? opts.color ?? COLORS.road);
+  const rows = opts.latRows ?? 1;
   const span = closed ? track.length : ((s1 - s0) % track.length + track.length) % track.length;
   const steps = Math.max(2, Math.round(span / step));
-  const ca = new THREE.Color();
-  const cb = new THREE.Color();
-  for (let i = 0; i < steps; i++) {
-    const sa = s0 + (span * i) / steps;
-    const sb = s0 + (span * (i + 1)) / steps;
-    const a = frame(track, sa);
-    const b = frame(track, sb);
+  const cA = new THREE.Color(opts.color ?? COLORS.road);
+  const cB = new THREE.Color(opts.altColor ?? opts.color ?? COLORS.road);
+  const c = new THREE.Color();
+  const positions: number[] = [];
+  const colors: number[] = [];
+  // Vertex grid: steps columns around the arc by rows bands across, indexed.
+  // An unindexed ribbon gives every triangle its own face normal, and a
+  // curved bank then shades as a lattice of hard diamond facets; shared
+  // vertices let computeVertexNormals average across the quad seams.
+  const lift = (f: { x: number; z: number; nx: number; nz: number }, lat: number): number =>
     // Each edge rides the snow field under *it*, not the centreline profile:
     // on the inside of a curve the nearest bit of course is not at this arc
     // length, so a profile-height road sinks into its own bank. Sampling the
     // same surface the terrain mesh draws keeps them glued together.
-    const lift = (fx: number, fz: number, nx: number, nz: number, lat: number): number =>
-      opts.followElev ? groundY(track, fx + nx * ws(lat), fz + nz * ws(lat)) : 0;
-    const ha0 = lift(a.x, a.z, a.nx, a.nz, lat0);
-    const ha1 = lift(a.x, a.z, a.nx, a.nz, lat1);
-    const hb0 = lift(b.x, b.z, b.nx, b.nz, lat0);
-    const hb1 = lift(b.x, b.z, b.nx, b.nz, lat1);
+    opts.followElev ? groundY(track, f.x + f.nx * ws(lat), f.z + f.nz * ws(lat)) : 0;
+  const cols = closed ? steps : steps + 1;
+  for (let i = 0; i < cols; i++) {
+    const sa = s0 + (span * (i % steps)) / steps;
+    const f = frame(track, sa);
     const patch = opts.altColor !== undefined && Math.floor(sa / (opts.altPeriod ?? 40)) % 2 === 1;
-    ca.copy(patch ? cB : cA);
-    cb.copy(patch ? cA : cB);
-    const v = [
-      [a.x + a.nx * ws(lat0), y0 + ha0, a.z + a.nz * ws(lat0)],
-      [a.x + a.nx * ws(lat1), y1 + ha1, a.z + a.nz * ws(lat1)],
-      [b.x + b.nx * ws(lat1), y1 + hb1, b.z + b.nz * ws(lat1)],
-      [b.x + b.nx * ws(lat0), y0 + hb0, b.z + b.nz * ws(lat0)],
-    ];
-    const col = [ca, ca, cb, cb];
-    // Two triangles: 0,1,2 and 0,2,3 (winding chosen for +Y normals).
-    for (const [idx, c] of [[0, 0], [1, 1], [2, 2], [0, 2], [2, 3], [3, 3]] as const) {
-      positions.push(...v[idx]);
-      colors.push(col[c].r, col[c].g, col[c].b);
+    c.copy(patch ? cB : cA);
+    for (let r = 0; r <= rows; r++) {
+      const lat = lat0 + ((lat1 - lat0) * r) / rows;
+      const y = y0 + ((y1 - y0) * r) / rows;
+      positions.push(f.x + f.nx * ws(lat), y + lift(f, lat), f.z + f.nz * ws(lat));
+      const painted = opts.paint?.(sa, lat);
+      if (painted) colors.push(painted[0], painted[1], painted[2]);
+      else colors.push(c.r, c.g, c.b);
+    }
+  }
+  const indices: number[] = [];
+  for (let i = 0; i < steps; i++) {
+    for (let r = 0; r < rows; r++) {
+      const a = i * (rows + 1) + r;
+      const b = a + 1;
+      const d = ((i + 1) % cols) * (rows + 1) + r;
+      const e = d + 1;
+      // Winding chosen for +Y normals: (a, b, e) and (a, e, d).
+      indices.push(a, b, e, a, e, d);
+    }
+  }
+  if (opts.checker) {
+    const { s0: ks0, s1: ks1, cellS, cellLat, a: ka, b: kb } = opts.checker;
+    const nCols = Math.max(1, Math.round((ks1 - ks0) / cellS));
+    const nRows = Math.max(1, Math.round((lat1 - lat0) / cellLat));
+    const base = positions.length / 3;
+    const liftAt = (sa: number, lat: number): number => {
+      const ff = frame(track, sa);
+      return opts.followElev
+        ? groundY(track, ff.x + ff.nx * ws(lat), ff.z + ff.nz * ws(lat))
+        : 0;
+    };
+    for (let c = 0; c < nCols; c++) {
+      for (let r = 0; r < nRows; r++) {
+        const sa = ks0 + c * cellS;
+        const latA = lat0 + r * cellLat;
+        const latB = latA + cellLat;
+        // A hair over the road quads underneath: coplanar duplicates z-fight.
+        const lift = ws(0.06);
+        const corners: [number, number][] = [
+          [sa, latA], [sa, latB], [sa + cellS, latB], [sa + cellS, latA],
+        ];
+        for (const [s, lat] of corners) {
+          const ff = frame(track, s);
+          positions.push(
+            ff.x + ff.nx * ws(lat),
+            y0 + liftAt(s, lat) + lift,
+            ff.z + ff.nz * ws(lat),
+          );
+        }
+        const cc = (c + r) % 2 === 0 ? ka : kb;
+        for (let k = 0; k < 4; k++) colors.push(cc.r, cc.g, cc.b);
+        const i0 = base + (c * nRows + r) * 4;
+        indices.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3);
+      }
     }
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.setIndex(indices);
   geo.computeVertexNormals();
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const mesh = new THREE.Mesh(geo, mat);
@@ -374,6 +438,8 @@ export function buildCourse(track: Track): CourseRefs {
   const ground = (lx: number, ly: number): number => groundL(track, lx, ly);
   // ... and the same height in world units for the world-space placements.
   const snow = (x: number, z: number): number => groundY(track, x, z);
+  // Meshes laid on the snow, collected for the clearance assertion in tests.
+  const overlays: THREE.Object3D[] = [];
 
   // The far plain: big enough to read at speed and to reach the horizon. The
   // terrain patch below covers the neighbourhood of the course and meets it at
@@ -387,16 +453,37 @@ export function buildCourse(track: Track): CourseRefs {
   flat.receiveShadow = true;
   group.add(flat, buildTerrain(track));
 
-  // Groomed lavender road with alternating shading patches.
+  // Groomed lavender road with alternating shading patches. The finish
+  // checker and the sector gate bands are painted into the road's own
+  // vertices (see paint) so they ride the drawn snow exactly.
+  const checkA = new THREE.Color(COLORS.checkA);
+  const checkB = new THREE.Color(COLORS.checkB);
+  const gateTint = new THREE.Color(0x968cc8);
+  const gateSs = track.gates.slice(1).map((g) => g.s);
+  const paint = (s: number, lat: number): [number, number, number] | null => {
+    void lat;
+    for (const gs of gateSs) {
+      if (Math.abs(s - gs) < 6) return [gateTint.r, gateTint.g, gateTint.b];
+    }
+    return null;
+  };
   const road = ribbon(track, {
     step: 6,
     lat0: -HALF_W, lat1: HALF_W,
     y0: ws(0.3), y1: ws(0.3),
     color: COLORS.road, altColor: COLORS.roadAlt, altPeriod: 22,
     followElev: true,
+    // Six bands: a hairpin curves hard across the road width, and each band
+    // has to stay flat enough not to chord through the snow.
+    latRows: 6,
+    paint,
+    // 24 logical px deep (~12 world): shallower bands hide behind the sled
+    // sprite at chase-camera distance and never read as a finish line.
+    checker: { s0: 0, s1: 24, cellS: 6, cellLat: 8, a: checkA, b: checkB },
   });
   road.name = 'road';
   group.add(road);
+  overlays.push(road);
 
   // Snowbanks: raised, beveled, alternating patches. Both sides. The bank
   // profile rises from the road edge to a crest, then falls away outward.
@@ -404,18 +491,23 @@ export function buildCourse(track: Track): CourseRefs {
     const inner = side * HALF_W;
     const crest = side * (HALF_W + BANK * 0.55);
     const outer = side * (HALF_W + BANK);
-    group.add(ribbon(track, {
-      step: 6,
-      lat0: inner, lat1: crest, y0: ws(0.3), y1: ws(2.6),
-      color: COLORS.bankA, altColor: COLORS.bankB, altPeriod: 46,
-      followElev: true,
-    }));
-    group.add(ribbon(track, {
-      step: 6,
-      lat0: crest, lat1: outer, y0: ws(2.6), y1: ws(0.4),
-      color: COLORS.bankB, altColor: COLORS.bankA, altPeriod: 46,
-      followElev: true,
-    }));
+    for (const band of [
+      // Lifted a hair over the road edge: a bank quad that only grazes the
+      // snow lets the terrain triangles show through it.
+      { lat0: inner, lat1: crest, y0: ws(0.5), y1: ws(2.8), color: COLORS.bankA, altColor: COLORS.bankB },
+      { lat0: crest, lat1: outer, y0: ws(2.8), y1: ws(0.6), color: COLORS.bankB, altColor: COLORS.bankA },
+    ]) {
+      const bank = ribbon(track, {
+        step: 6,
+        ...band,
+        altPeriod: 46,
+        followElev: true,
+        latRows: 3,
+      });
+      bank.name = 'bank';
+      group.add(bank);
+      overlays.push(bank);
+    }
   }
 
   // The millpond, when the course has one: still turquoise ice inside the
@@ -529,56 +621,6 @@ export function buildCourse(track: Track): CourseRefs {
     windows.push(workshop.userData.windows);
   }
 
-  // Checkered finish seam across the course at s=0. Tiles are laid out in a
-  // local frame (x = across the road, z = along it) and the whole seam is
-  // yawed to the track tangent; per-tile world offsets with axis-aligned
-  // planes overlapped wherever the line is not parallel to an axis.
-  {
-    const f0 = frame(track, 0);
-    const seam = new THREE.Group();
-    const cols = 8;
-    const cellW = ws((HALF_W * 2) / cols);
-    const cellD = ws(4);
-    const tileGeo = new THREE.PlaneGeometry(cellW, cellD);
-    tileGeo.rotateX(-Math.PI / 2);
-    for (let i = 0; i < cols; i++) {
-      for (let j = 0; j < 2; j++) {
-        const dark = (i + j) % 2 === 0;
-        const tile = new THREE.Mesh(
-          tileGeo,
-          new THREE.MeshBasicMaterial({ color: dark ? COLORS.checkA : COLORS.checkB }),
-        );
-        // Lateral and longitudinal offsets are logical px: convert with ws()
-        // or the band spans twice the road width and the tiles gap apart.
-        tile.position.set(
-          ws(-HALF_W + (i + 0.5) * ((HALF_W * 2) / cols)),
-          0,
-          ws((j - 0.5) * 4),
-        );
-        seam.add(tile);
-      }
-    }
-    // rotation.y = γ maps local +x to (cos γ, -sin γ) in (x, z); pick γ so it
-    // lands on the road normal.
-    seam.rotation.y = Math.atan2(-f0.nz, f0.nx);
-    seam.position.set(f0.x, ws(0.36) + snow(f0.x, f0.z), f0.z);
-    group.add(seam);
-  }
-
-  // Sector gate lines: faint bars across the course (finish gate is the seam).
-  for (let gi = 1; gi < track.gates.length; gi++) {
-    const g = track.gates[gi];
-    const f = frame(track, g.s);
-    const bar = new THREE.Mesh(
-      new THREE.PlaneGeometry(ws(HALF_W * 2), ws(1.2)),
-      new THREE.MeshBasicMaterial({ color: 0x968cc8, transparent: true, opacity: 0.35 }),
-    );
-    bar.rotation.x = -Math.PI / 2;
-    bar.rotation.z = -Math.atan2(f.tz, f.tx);
-    bar.position.set(f.x, ws(0.34) + snow(f.x, f.z), f.z);
-    group.add(bar);
-  }
-
   // Chevron boost strip on the inside exit of the sweeper: a glowing cyan
   // ribbon tangent to the road, with brighter chevron arrows.
   const { s0, s1, lat: stripLat } = track.boostStrip;
@@ -588,11 +630,16 @@ export function buildCourse(track: Track): CourseRefs {
   const strip = ribbon(track, {
     s0, s1, step: 4,
     lat0: stripLat - 11, lat1: stripLat + 11,
-    y0: ws(0.42), y1: ws(0.42),
+    // Lifted clear of the snow grid's cell kinks: a strip triangle that
+    // spans two cells dips below the crease between them.
+    y0: ws(0.7), y1: ws(0.7),
     followElev: true,
+    latRows: 4,
   });
   strip.material = boostMat;
+  strip.name = 'boost strip';
   group.add(strip);
+  overlays.push(strip);
   {
     const chevMat = new THREE.MeshBasicMaterial({
       color: 0xb8f7ff, transparent: true, opacity: 0.9, side: THREE.DoubleSide,
@@ -615,13 +662,22 @@ export function buildCourse(track: Track): CourseRefs {
       const f = frame(track, s);
       const chev = new THREE.Mesh(chevGeo, chevMat);
       chev.scale.setScalar(ws(6));
-      // Tip starts at (0, -1) in (x, z); yaw β sends it to (tx, tz) when
-      // sin β = -tx and cos β = -tz.
-      chev.rotation.y = Math.atan2(-f.tx, -f.tz);
       const cx = f.x + f.nx * ws(stripLat);
       const cz = f.z + f.nz * ws(stripLat);
-      chev.position.set(cx, ws(0.5) + snow(cx, cz), cz);
+      // Lie the arrow on the snow plane under it, tipped along the track:
+      // a flat arrow pinned to one height has its tips buried on a slope.
+      // Sample the normal over the arrow's extent, not at one point: on a
+      // valley the tip of a point-sampled arrow digs into the far side.
+      const nrm = groundNormal(track, cx, cz, 3);
+      const tip = new THREE.Vector3(f.tx, 0, f.tz).normalize();
+      tip.addScaledVector(nrm, -tip.dot(nrm)).normalize();
+      const back = tip.clone().negate();
+      const right = new THREE.Vector3().crossVectors(nrm, back);
+      chev.setRotationFromMatrix(new THREE.Matrix4().makeBasis(right, nrm, back));
+      chev.position.set(cx, ws(0.6) + snow(cx, cz), cz);
+      chev.name = 'chevron';
       group.add(chev);
+      overlays.push(chev);
     }
   }
 
@@ -646,7 +702,7 @@ export function buildCourse(track: Track): CourseRefs {
 
   return {
     group, boostMat, spots, trees, clock,
-    windows,
+    windows, overlays,
     firs: { low: treeMats.low, top: treeMats.top },
   };
 }

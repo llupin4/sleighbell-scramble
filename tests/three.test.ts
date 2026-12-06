@@ -8,7 +8,7 @@
 
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
-import { Track, HALF_W, CLOCKTOWER_COMMON } from '../src/game/track';
+import { Track, HALF_W, CLOCKTOWER_COMMON, TRACKS } from '../src/game/track';
 import { buildCourse, buildSky, buildLights } from '../src/render/three/course';
 import { chasePose, CAM3D } from '../src/render/three/camera3d';
 import { pickFrame, interpRacer, rear34Variant } from '../src/render/three/racers3d';
@@ -54,6 +54,44 @@ describe('three course generation', () => {
     assertNoNaN(course.group);
     assertNoNaN(buildSky());
     assertNoNaN(buildLights());
+  });
+
+  it('keeps every mesh laid on the snow above the snow it lies on', () => {
+    for (const def of TRACKS) {
+      const courseTrack = new Track(def);
+      const { group, overlays } = buildCourse(courseTrack);
+      group.updateMatrixWorld(true);
+      for (const o of overlays) {
+        const mesh = o as THREE.Mesh;
+        const pos = mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+        mesh.updateWorldMatrix(true, false);
+        const v = new THREE.Vector3();
+        const corner = (i: number): number => {
+          v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+          return v.y - groundY(courseTrack, v.x, v.z);
+        };
+        for (let i = 0; i < pos.count; i++) {
+          expect(corner(i), `${def.id} ${mesh.name} vertex ${i}`).toBeGreaterThanOrEqual(0);
+        }
+        // A flat triangle can still chord through a crest between its corners.
+        const index = mesh.geometry.getIndex();
+        const world = (i: number): THREE.Vector3 =>
+          new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+        if (index) {
+          for (let t = 0; t + 2 < index.count; t += 3) {
+            v.copy(world(index.getX(t))).add(world(index.getX(t + 1))).add(world(index.getX(t + 2))).multiplyScalar(1 / 3);
+            expect(v.y - groundY(courseTrack, v.x, v.z), `${def.id} ${mesh.name} tri ${t}`).toBeGreaterThanOrEqual(0);
+          }
+        } else if (pos.count > 0 && pos.count % 6 === 0) {
+          for (let i = 0; i + 5 < pos.count; i += 6) {
+            v.set(0, 0, 0);
+            for (const k of [0, 1, 2, 5]) v.add(world(i + k));
+            v.multiplyScalar(0.25);
+            expect(v.y - groundY(courseTrack, v.x, v.z), `${def.id} ${mesh.name} quad ${i}`).toBeGreaterThanOrEqual(0);
+          }
+        }
+      }
+    }
   });
 
   it('places the pond ice at the course-defined pond centre', () => {
@@ -155,8 +193,11 @@ describe('course terrain', () => {
       maxY = Math.max(maxY, pos.getY(i));
       if (pos.getY(i) > ws(1)) above++;
     }
-    // The ridge reaches the profile's peak and covers real ground.
-    expect(maxY).toBeCloseTo(ws(40), 1);
+    // The ridge reaches the profile's peak and covers real ground. The snow
+    // blends nearby legs of the course together, which shaves a fraction of
+    // a pixel off a crest; it can never rise above the profile.
+    expect(maxY).toBeGreaterThan(ws(40) - ws(0.5));
+    expect(maxY).toBeLessThanOrEqual(ws(40));
     expect(above).toBeGreaterThan(50);
     // And it comes back down to the plain at the edges of the patch.
     expect(pos.getY(0)).toBeCloseTo(0, 6);

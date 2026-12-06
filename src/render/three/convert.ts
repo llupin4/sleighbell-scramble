@@ -6,6 +6,7 @@
 // pickups, gates, sprite placement, camera poses — goes through these two
 // functions so gameplay positions and rendered positions can never drift.
 
+import * as THREE from 'three';
 import { VIEW_W, VIEW_H, Track } from '../../game/track';
 
 /** World units per logical pixel. */
@@ -65,17 +66,28 @@ function makeTerrainSampler(track: Track): (x: number, y: number) => number {
   for (let i = 0; i < n; i += 4) pts.push({ x: track.samples[i].x, y: track.samples[i].y, h: track.heights[i] });
   const last = track.samples[n - 1];
   if (pts[pts.length - 1].x !== last.x) pts.push({ x: last.x, y: last.y, h: track.heights[n - 1] });
+  // Width of the gaussian that blends nearby legs of the course together.
+  // Wide enough to erase the cliff a hard nearest-leg pick leaves where two
+  // legs pass close (loop interiors, a peanut waist), narrow enough that a
+  // leg still owns the snow under its own road.
+  const BLEND = 30;
   return (x: number, y: number): number => {
     let best = Infinity;
-    let bh = 0;
     for (const p of pts) {
       const d = (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y);
-      if (d < best) {
-        best = d;
-        bh = p.h;
-      }
+      if (d < best) best = d;
     }
     const dist = Math.sqrt(best);
+    if (dist > RIDGE.fade) return 0;
+    let wsum = 0;
+    let hsum = 0;
+    for (const p of pts) {
+      const d2 = (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y);
+      const w = Math.exp(-d2 / (BLEND * BLEND));
+      wsum += w;
+      hsum += w * p.h;
+    }
+    const bh = hsum / wsum;
     if (dist <= RIDGE.full) return bh;
     const t = Math.min(1, (dist - RIDGE.full) / (RIDGE.fade - RIDGE.full));
     return bh * (1 - t * t * (3 - 2 * t));
@@ -145,9 +157,11 @@ export function groundL(track: Track, x: number, y: number): number {
 }
 
 /**
- * World height of the snow *mesh* under a world-space XZ position: bilinear
- * over the grid buildTerrain draws. Anything that has to sit on the visible
- * snow — the road ribbon, sleds, the chase camera — reads this.
+ * World height of the snow *mesh* under a world-space XZ position. buildTerrain
+ * draws each grid cell as two triangles sharing the anti-diagonal, so this
+ * interpolates the same two triangles: bilinear would disagree with the drawn
+ * snow by the cell twist, and anything riding this (road, sleds, chase camera)
+ * would sit on a surface the player never sees.
  */
 export function groundY(track: Track, worldX: number, worldZ: number): number {
   const { x0, y0, step, cols, rows, h } = groundOf(track).grid;
@@ -157,11 +171,25 @@ export function groundY(track: Track, worldX: number, worldZ: number): number {
   const j = Math.max(0, Math.min(rows - 2, Math.floor(fz)));
   const tx = Math.max(0, Math.min(1, fx - i));
   const tz = Math.max(0, Math.min(1, fz - j));
+  // Cell corners as buildTerrain indexes them: a, b, d, e.
   const a = h[j * cols + i];
   const b = h[j * cols + i + 1];
-  const c = h[(j + 1) * cols + i];
-  const d = h[(j + 1) * cols + i + 1];
-  return (a * (1 - tx) + b * tx) * (1 - tz) + (c * (1 - tx) + d * tx) * tz;
+  const d = h[(j + 1) * cols + i];
+  const e = h[(j + 1) * cols + i + 1];
+  // Triangle (a, d, b) covers tx + tz <= 1, triangle (b, d, e) the rest.
+  return tx + tz <= 1
+    ? a + (b - a) * tx + (d - a) * tz
+    : e + (d - e) * (1 - tx) + (b - e) * (1 - tz);
+}
+
+/**
+ * Normal of the drawn snow at a world-space XZ position, for laying flat
+ * props (boost chevrons) on slopes instead of pinning them to one height.
+ */
+export function groundNormal(track: Track, worldX: number, worldZ: number, eps = 2): THREE.Vector3 {
+  const dx = groundY(track, worldX + eps, worldZ) - groundY(track, worldX - eps, worldZ);
+  const dz = groundY(track, worldX, worldZ + eps) - groundY(track, worldX, worldZ - eps);
+  return new THREE.Vector3(-dx / (2 * eps), 1, -dz / (2 * eps)).normalize();
 }
 
 /**
