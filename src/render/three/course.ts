@@ -290,7 +290,7 @@ function ribbon(
  *  the top cone is the snow cap, so every tree reads snow-topped in every
  *  scene and the cap material is shared and cooled by the conditions
  *  preset for dusk and night. */
-function makeTree(
+export function makeTree(
   size: number,
   mats: { trunk: THREE.MeshLambertMaterial; low: THREE.MeshLambertMaterial; top: THREE.MeshBasicMaterial },
 ): THREE.Group {
@@ -303,23 +303,28 @@ function makeTree(
     mats.trunk,
   );
   trunk.position.y = h * 0.09;
+  // Each cone's rim (its base edge) is the silhouette's slice boundary. The
+  // three rims sit on even bands between the skirt base and the cap base,
+  // so the visible slice spacing is uniform at every tree size; the mid
+  // tier's rim is exactly halfway, which lifts it off the skirt's rim.
+  const rimLow = h * 0.18;
+  const rimTop = h * 0.75;
+  const rimMid = (rimLow + rimTop) / 2;
   const low = new THREE.Mesh(
     new THREE.ConeGeometry(ws(size) * 0.62, h * 0.62, 7),
     mats.low,
   );
-  low.position.y = h * 0.18 + h * 0.31;
-  // Mid tier: the skirt's cone scaled to ~0.82 and lifted between skirt and
-  // cap, so each tier's rim shows instead of one smooth slope.
+  low.position.y = rimLow + h * 0.31;
   const mid = new THREE.Mesh(
     new THREE.ConeGeometry(ws(size) * 0.51, h * 0.56, 7),
     mats.low,
   );
-  mid.position.y = h * 0.18 + h * 0.47;
+  mid.position.y = rimMid + h * 0.28;
   const top = new THREE.Mesh(
     new THREE.ConeGeometry(ws(size) * 0.4, h * 0.5, 7),
     mats.top,
   );
-  top.position.y = h * 0.18 + h * 0.62 + h * 0.2;
+  top.position.y = rimTop + h * 0.25;
   for (const m of [trunk, low, mid, top]) m.castShadow = true;
   g.add(trunk, low, mid, top);
   return g;

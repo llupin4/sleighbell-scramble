@@ -9,7 +9,7 @@
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import { Track, HALF_W, CLOCKTOWER_COMMON, TRACKS } from '../src/game/track';
-import { buildCourse, buildSky, buildLights } from '../src/render/three/course';
+import { buildCourse, buildSky, buildLights, makeTree } from '../src/render/three/course';
 import { chasePose, CAM3D } from '../src/render/three/camera3d';
 import { pickFrame, interpRacer, rear34Variant } from '../src/render/three/racers3d';
 import { splitRects } from '../src/render/renderer';
@@ -162,6 +162,22 @@ describe('three course generation', () => {
 });
 
 // ---- terrain ------------------------------------------------------------------
+
+describe('fir silhouette', () => {
+  it('slices the stacked cones into even bands between skirt and cap', () => {
+    const tree = makeTree(30, {
+      trunk: new THREE.MeshLambertMaterial(),
+      low: new THREE.MeshLambertMaterial(),
+      top: new THREE.MeshBasicMaterial(),
+    });
+    const [low, mid, top] = tree.children.slice(1) as [THREE.Mesh, THREE.Mesh, THREE.Mesh];
+    // A cone's rim is its base edge: mesh centre minus half its height.
+    const rim = (m: THREE.Mesh): number =>
+      m.position.y - (m.geometry as THREE.ConeGeometry).parameters.height / 2;
+    const [rl, rm, rt] = [rim(low), rim(mid), rim(top)];
+    expect(rm - rl).toBeCloseTo((rt - rl) / 2, 6);
+  });
+});
 
 describe('course terrain', () => {
   /** The displaced snow field, named by the course builder. */
