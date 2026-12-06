@@ -491,7 +491,7 @@ describe('render interpolation', () => {
 
 /** Recording 2D-context stub: logs calls, flags non-finite arguments. */
 function makeStubCtx() {
-  const calls: Array<{ op: string; args: number[]; style?: string }> = [];
+  const calls: Array<{ op: string; args: number[]; style?: string; rule?: string }> = [];
   let bad = 0;
   const check = (op: string, args: number[]) => {
     for (const a of args) if (!Number.isFinite(a)) bad++;
@@ -514,7 +514,7 @@ function makeStubCtx() {
     arc(x: number, y: number, r: number) { check('arc', [x, y, r]); },
     ellipse(x: number, y: number, rx: number, ry: number) { check('ellipse', [x, y, rx, ry]); },
     setLineDash(a: number[]) { calls.push({ op: 'setLineDash', args: a }); },
-    fill() { calls.push({ op: 'fill', args: [], style: String(this.fillStyle) }); },
+    fill(rule?: string) { calls.push({ op: 'fill', args: [], style: String(this.fillStyle), rule }); },
     stroke() { calls.push({ op: 'stroke', args: [], style: String(this.strokeStyle) }); },
     fillRect(x: number, y: number, w: number, h: number) { check('fillRect', [x, y, w, h]); },
     strokeRect(x: number, y: number, w: number, h: number) { check('strokeRect', [x, y, w, h]); },
@@ -536,6 +536,23 @@ describe('minimap overlay', () => {
     expect(ctx.calls.some((c) => c.op === 'setLineDash')).toBe(true);
     // At least the six racer dots.
     expect(ctx.calls.filter((c) => c.op === 'arc').length).toBeGreaterThanOrEqual(6);
+  });
+
+  it('fills the bank and the track as rings so the loop middle stays clear', () => {
+    const sim = makeSim(6);
+    const ctx = makeStubCtx();
+    drawMinimap(ctx, sim, track, sim.racers[0], 8, 8, 1);
+    // Both contours of a ring must survive onto the single evenodd fill:
+    // a beginPath inside the contour builder would drop the first one and
+    // turn the ring into a solid blob over the pond.
+    const closesPerRing: number[] = [];
+    let closes = 0;
+    for (const c of ctx.calls) {
+      if (c.op === 'beginPath') closes = 0;
+      else if (c.op === 'closePath') closes++;
+      else if (c.op === 'fill' && c.rule === 'evenodd') closesPerRing.push(closes);
+    }
+    expect(closesPerRing).toEqual([2, 2]);
   });
 });
 

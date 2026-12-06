@@ -13,13 +13,15 @@ export const MAP_W = 150;
 export const MAP_H = 100;
 
 function edgePath(ctx: CanvasRenderingContext2D, track: Track, side: 1 | -1): void {
+  // Standalone stroke use starts its own path; ring fills stack contours on
+  // one path instead, so the contour builder must not reset it.
+  ctx.beginPath();
   edgeContour(ctx, track, HALF_W, side);
 }
 
 /** One edge of the ribbon at a normal offset, as a closed contour. */
 function edgeContour(ctx: CanvasRenderingContext2D, track: Track, off: number, side: 1 | -1): void {
   const s = track.samples;
-  ctx.beginPath();
   for (let i = 0; i < s.length; i++) {
     const p = s[i];
     const x = p.x + p.nx * off * side;
@@ -55,6 +57,7 @@ function drawScenery(ctx: CanvasRenderingContext2D, track: Track): void {
     [HALF_W + 2, '#e9edf8'],
     [HALF_W, PALETTE.track],
   ] as Array<[number, string]>) {
+    ctx.beginPath();
     edgeContour(ctx, track, off, 1);
     edgeContour(ctx, track, off, -1);
     ctx.fillStyle = color;
