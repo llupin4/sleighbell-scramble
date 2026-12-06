@@ -8,7 +8,7 @@ import { describe, it, expect } from 'vitest';
 import { Track, HALF_W } from '../src/game/track';
 import { NO_INPUT, type StepInput } from '../src/game/sim';
 import { SIM } from '../src/game/constants';
-import { ChaseCam, shortestAngleDiff } from '../src/render/chase';
+import { ChaseCam, shortestAngleDiff, cycleStandings, spectateDefault } from '../src/render/chase';
 import { makeSim } from './helpers';
 
 const track = new Track();
@@ -180,5 +180,31 @@ describe('both pond lines under normal controls', () => {
       return f > 0.62 && f < 0.95 ? HALF_W * 0.5 : 0;
     }, 60 * 40);
     expect(stripBoost).toBe(true);
+  });
+});
+// ---- spectate picks ---------------------------------------------------------
+
+describe('spectate picks', () => {
+  const standings = [11, 22, 33, 44, 55, 66];
+
+  it('defaults to the sled right behind the human', () => {
+    expect(spectateDefault(standings, 22)).toBe(33);
+    expect(spectateDefault(standings, 11)).toBe(22);
+  });
+
+  it('falls back to the sled ahead when the human took last', () => {
+    expect(spectateDefault(standings, 66)).toBe(55);
+  });
+
+  it('returns null for a racer outside the standings', () => {
+    expect(spectateDefault(standings, 99)).toBeNull();
+    expect(spectateDefault([], 99)).toBeNull();
+  });
+
+  it('cycles through the standings with wrap at both ends', () => {
+    expect(cycleStandings(standings, 22, 1)).toBe(33);
+    expect(cycleStandings(standings, 66, 1)).toBe(11);
+    expect(cycleStandings(standings, 11, -1)).toBe(66);
+    expect(cycleStandings([7], 7, 1)).toBe(7);
   });
 });

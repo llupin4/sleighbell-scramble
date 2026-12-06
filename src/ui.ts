@@ -379,6 +379,7 @@ export class Ui {
       ['Brake', 'S', '↓'],
       ['Spend candy on boost', 'W', '↑'],
       ['Use held item', 'Left Shift', 'Enter'],
+      ['Switch camera after the bell', 'Q / E', ', / .'],
       ['Pause', 'Escape', 'Escape'],
     ];
     const body = table.createTBody();

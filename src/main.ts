@@ -238,6 +238,25 @@ class Game {
     this.ui.show('none');
   }
 
+  /** After the bell: Q/E (P1) and , / . (P2) cut the chase camera to another sled. */
+  private applySpectateKeys(codes: string[]): void {
+    const sim = this.sim;
+    if (!sim || sim.phase !== 'finished' || !this.renderer) return;
+    const dir = (next: boolean, prev: boolean): number => (next ? 1 : prev ? -1 : 0);
+    const p1 = dir(codes.includes('KeyE'), codes.includes('KeyQ'));
+    const p2 = dir(codes.includes('Period'), codes.includes('Comma'));
+    // Solo treats both key sets as the single view's; Two Players splits them
+    // per viewport, matching the slot order the views follow.
+    const solo = !sim.racers.some((r) => r.isHuman && r.slot === 1);
+    if (solo) {
+      const d = p1 !== 0 ? p1 : p2;
+      if (d) this.renderer.cycleSpectate(0, d, sim);
+      return;
+    }
+    if (p1) this.renderer.cycleSpectate(0, p1, sim);
+    if (p2) this.renderer.cycleSpectate(1, p2, sim);
+  }
+
   private setPaused(p: boolean): void {
     if (!this.sim || this.sim.phase === 'finished') return;
     if (this.paused === p) return;
@@ -283,7 +302,12 @@ class Game {
         this.acc -= SIM.dt;
         steps++;
       }
-      if (steps > 0) this.input.consumePresses();
+      // Spectate keys follow the same once-per-sim-step discipline as the
+      // sim's own presses: frames that step zero must not re-apply them.
+      if (steps > 0) {
+        if (sim.phase === 'finished') this.applySpectateKeys(this.input.presses());
+        this.input.consumePresses();
+      }
       this.handleEvents(sim);
       this.updateRunnerSound(sim);
 

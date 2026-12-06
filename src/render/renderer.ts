@@ -11,7 +11,7 @@ import { surfaceY, wx, wz, ws, groundY } from './three/convert';
 import type { Track } from '../game/track';
 import type { Sim, Racer, ItemKind } from '../game/sim';
 import * as THREE from 'three';
-import { ChaseCam } from './chase';
+import { ChaseCam, cycleStandings, spectateDefault } from './chase';
 import { interpRacer } from './three/racers3d';
 import { characterById } from '../game/roster';
 import { drawSledSprite, PALETTE } from './scene';
@@ -114,6 +114,11 @@ export class Renderer {
   private cond: { time: TimeOfDay; weather: Weather } = { time: 'night', weather: 'clear' };
   private attractFocus = 0;
   private attractUntil = 0;
+  /**
+   * Manual spectate picks, one racer id per view. Null means "follow the
+   * default": the sled behind the human, recomputed until someone presses.
+   */
+  private spectateFocus: Array<number | null> = [];
   private sprites: RacerSprites;
   private puffs: PuffClouds;
   private slingBalls: SlingBalls;
@@ -260,6 +265,26 @@ export class Renderer {
     }
   }
 
+  /** Racer ids in finishing order; meaningful once the bell froze results. */
+  private standingsOrder(sim: Sim): number[] {
+    return [...sim.results].sort((a, b) => a.place - b.place).map((r) => r.racerId);
+  }
+
+  /**
+   * Manual spectate switch for one view: cut the chase camera to the next
+   * (or previous) sled in the standings. No-op outside a finished race, when
+   * there is nothing frozen to watch.
+   */
+  cycleSpectate(view: number, dir: number, sim: Sim): void {
+    if (sim.phase !== 'finished') return;
+    const standings = this.standingsOrder(sim);
+    if (standings.length < 2) return;
+    const human = this.humans(sim)[view];
+    const current =
+      this.spectateFocus[view] ?? (human ? spectateDefault(standings, human.id) : null);
+    this.spectateFocus[view] = cycleStandings(standings, current ?? standings[0], dir);
+  }
+
   /** Menu background mode: one full-canvas chase view of a bot sled. */
   setAttract(on: boolean): void {
     if (this.attract === on) return;
@@ -286,6 +311,7 @@ export class Renderer {
       this.lastSim = sim;
       this.sprites.setLineup(sim, (id) => this.textures(id));
       this.viewCount = -1;
+      this.spectateFocus = [];
     }
     this.layoutViews();
 
@@ -307,10 +333,19 @@ export class Renderer {
       this.attractFocus = next;
     }
     const humans = this.humans(sim);
+    // After the bell the standings freeze and the cameras go spectating:
+    // a manual pick wins, otherwise the sled behind the human rides along.
+    const standings = sim.phase === 'finished' ? this.standingsOrder(sim) : null;
     // Advance each view's chase camera and place its camera.
     this.views.forEach((view, i) => {
-      const focus = humans[i];
+      let focus = humans[i];
       if (!focus) return;
+      if (standings) {
+        const spectated = sim.racers.find(
+          (r) => r.id === (this.spectateFocus[i] ?? spectateDefault(standings, focus.id)),
+        );
+        if (spectated) focus = spectated;
+      }
       const f = interpRacer(focus, state.alpha);
       view.chase.update(this.track, f, 1 / 60);
       const pose = chasePose(this.track, view.chase.state);

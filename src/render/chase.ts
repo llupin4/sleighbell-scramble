@@ -154,6 +154,28 @@ export class ChaseCam {
   }
 }
 
+/**
+ * Spectate picks, in racer-id order of the frozen standings.
+ *
+ * The default view after the bell rides the sled right behind the human:
+ * the race is over, so the interesting sled is the one that just missed
+ * them. A human who took last has no sled behind, so fall back to the one
+ * ahead rather than cutting to nothing.
+ */
+export function spectateDefault(standings: number[], humanId: number): number | null {
+  const i = standings.indexOf(humanId);
+  if (i < 0) return null;
+  return standings[i + 1] ?? standings[i - 1] ?? null;
+}
+
+/** Step `dir` places through the standings, wrapping at both ends. */
+export function cycleStandings(standings: number[], current: number, dir: number): number {
+  const i = standings.indexOf(current);
+  if (i < 0 || standings.length === 0) return standings[0];
+  const n = standings.length;
+  return standings[(i + dir + n) % n];
+}
+
 /** Road cross-section lateral bounds, in track-normal units. */
 export const ROAD_EDGES = {
   bank: HALF_W + BANK,

@@ -81,4 +81,9 @@ export class InputManager {
   consumePresses(): void {
     this.pressed.clear();
   }
+
+  /** Fresh keydown codes since the last consume, for camera-style switches. */
+  presses(): string[] {
+    return [...this.pressed];
+  }
 }
