@@ -407,19 +407,21 @@ function makeHand(len: number, width: number, mat: THREE.Material): THREE.Mesh {
 }
 
 /** The toy workshop: low warm-lit building with a gable roof. */
-function makeWorkshop(): THREE.Group {
+export function makeWorkshop(): THREE.Group {
   const g = new THREE.Group();
   const wall = new THREE.Mesh(
     new THREE.BoxGeometry(ws(30), ws(10), ws(16)),
     new THREE.MeshLambertMaterial({ color: COLORS.workshop }),
   );
   wall.position.y = ws(5);
+  // thetaStart puts one prism corner on local +X, so the single rotation.z
+  // below lays the axis along the wall's long side with the apex pointing up;
+  // any extra yaw spins the gable into a sideways fin (the stray-geometry bug).
   const roof = new THREE.Mesh(
-    new THREE.CylinderGeometry(ws(9.5), ws(9.5), ws(31), 3, 1),
+    new THREE.CylinderGeometry(ws(9.5), ws(9.5), ws(31), 3, 1, false, Math.PI / 2),
     new THREE.MeshLambertMaterial({ color: COLORS.roof }),
   );
   roof.rotation.z = Math.PI / 2;
-  roof.rotation.y = Math.PI / 2;
   roof.position.y = ws(12.4);
   wall.castShadow = true;
   const winMat = new THREE.MeshBasicMaterial({ color: COLORS.amber });

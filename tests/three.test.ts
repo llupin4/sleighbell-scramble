@@ -9,7 +9,7 @@
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import { Track, HALF_W, CLOCKTOWER_COMMON, TRACKS } from '../src/game/track';
-import { buildCourse, buildSky, buildLights, makeTree } from '../src/render/three/course';
+import { buildCourse, buildSky, buildLights, makeTree, makeWorkshop } from '../src/render/three/course';
 import { chasePose, CAM3D } from '../src/render/three/camera3d';
 import { pickFrame, interpRacer, rear34Variant } from '../src/render/three/racers3d';
 import { splitRects } from '../src/render/renderer';
@@ -176,6 +176,25 @@ describe('fir silhouette', () => {
       m.position.y - (m.geometry as THREE.ConeGeometry).parameters.height / 2;
     const [rl, rm, rt] = [rim(low), rim(mid), rim(top)];
     expect(rm - rl).toBeCloseTo((rt - rl) / 2, 6);
+  });
+
+  it('stands the workshop gable apex-up along the wall long side', () => {
+    const workshop = makeWorkshop();
+    const roof = workshop.children.find(
+      (c) => (c as THREE.Mesh).geometry?.type === 'CylinderGeometry',
+    ) as THREE.Mesh;
+    const params = (roof.geometry as THREE.CylinderGeometry).parameters;
+    expect(params.radialSegments).toBe(3);
+    // The prism corner at thetaStart must land on world +Y once rotation.z
+    // lays the cylinder axis over: a leftover yaw turns the gable sideways.
+    const apex = new THREE.Vector3(
+      Math.sin(params.thetaStart), 0, Math.cos(params.thetaStart),
+    ).applyEuler(roof.rotation);
+    expect(apex.y).toBeCloseTo(1, 6);
+    const axis = new THREE.Vector3(0, 1, 0).applyEuler(roof.rotation);
+    expect(Math.abs(axis.y)).toBeLessThan(1e-6);
+    expect(Math.abs(axis.x)).toBeCloseTo(1, 6);
+    expect(roof.rotation.y).toBe(0);
   });
 });
 
