@@ -265,24 +265,27 @@ export class Renderer {
     }
   }
 
-  /** Racer ids in finishing order; meaningful once the bell froze results. */
-  private standingsOrder(sim: Sim): number[] {
-    return [...sim.results].sort((a, b) => a.place - b.place).map((r) => r.racerId);
+  /** Racer ids in race order: live places while racing, frozen places after the bell. */
+  private orderIds(sim: Sim): number[] {
+    if (sim.phase === 'finished') {
+      return [...sim.results].sort((a, b) => a.place - b.place).map((r) => r.racerId);
+    }
+    return [...sim.racers].sort((a, b) => a.place - b.place || a.gridOrder - b.gridOrder).map((r) => r.id);
   }
 
   /**
    * Manual spectate switch for one view: cut the chase camera to the next
-   * (or previous) sled in the standings. No-op outside a finished race, when
-   * there is nothing frozen to watch.
+   * (or previous) sled in race order. No-op until that view's player has
+   * finished, while there is still a human sled to chase.
    */
   cycleSpectate(view: number, dir: number, sim: Sim): void {
-    if (sim.phase !== 'finished') return;
-    const standings = this.standingsOrder(sim);
-    if (standings.length < 2) return;
     const human = this.humans(sim)[view];
-    const current =
-      this.spectateFocus[view] ?? (human ? spectateDefault(standings, human.id) : null);
-    this.spectateFocus[view] = cycleStandings(standings, current ?? standings[0], dir);
+    if (!human || human.finishPlace === 0) return;
+    const order = this.orderIds(sim);
+    if (order.length < 2) return;
+    const current = this.spectateFocus[view] ?? spectateDefault(order, human.id);
+    if (current == null) return;
+    this.spectateFocus[view] = cycleStandings(order, current, dir);
   }
 
   /** Menu background mode: one full-canvas chase view of a bot sled. */
@@ -333,17 +336,21 @@ export class Renderer {
       this.attractFocus = next;
     }
     const humans = this.humans(sim);
-    // After the bell the standings freeze and the cameras go spectating:
-    // a manual pick wins, otherwise the sled behind the human rides along.
-    const standings = sim.phase === 'finished' ? this.standingsOrder(sim) : null;
+    // The moment a player's sled crosses the line the camera leaves them and
+    // goes spectating, so the rest of the field stays on screen instead of the
+    // view parking on the AI-driven sled. The default pick is frozen at the
+    // finish: the sled right behind the finishing position. A manual pick
+    // wins from then on.
+    const order = this.orderIds(sim);
     // Advance each view's chase camera and place its camera.
     this.views.forEach((view, i) => {
       let focus = humans[i];
       if (!focus) return;
-      if (standings) {
-        const spectated = sim.racers.find(
-          (r) => r.id === (this.spectateFocus[i] ?? spectateDefault(standings, focus.id)),
-        );
+      if (focus.finishPlace > 0) {
+        if (this.spectateFocus[i] == null) {
+          this.spectateFocus[i] = spectateDefault(order, focus.id);
+        }
+        const spectated = sim.racers.find((r) => r.id === this.spectateFocus[i]);
         if (spectated) focus = spectated;
       }
       const f = interpRacer(focus, state.alpha);

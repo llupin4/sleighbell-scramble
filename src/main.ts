@@ -241,7 +241,9 @@ class Game {
   /** After the bell: Q/E (P1) and , / . (P2) cut the chase camera to another sled. */
   private applySpectateKeys(codes: string[]): void {
     const sim = this.sim;
-    if (!sim || sim.phase !== 'finished' || !this.renderer) return;
+    // cycleSpectate no-ops until that view's player has finished, so this can
+    // run on every stepped frame without a phase check here.
+    if (!sim || !this.renderer) return;
     const dir = (next: boolean, prev: boolean): number => (next ? 1 : prev ? -1 : 0);
     const p1 = dir(codes.includes('KeyE'), codes.includes('KeyQ'));
     const p2 = dir(codes.includes('Period'), codes.includes('Comma'));
@@ -305,7 +307,7 @@ class Game {
       // Spectate keys follow the same once-per-sim-step discipline as the
       // sim's own presses: frames that step zero must not re-apply them.
       if (steps > 0) {
-        if (sim.phase === 'finished') this.applySpectateKeys(this.input.presses());
+        this.applySpectateKeys(this.input.presses());
         this.input.consumePresses();
       }
       this.handleEvents(sim);
