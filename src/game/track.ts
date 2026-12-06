@@ -7,10 +7,11 @@
 // all read that sample set, so the course you drive is the course that
 // scores. Adding a course means adding a def, never a second code path.
 //
-// Logical view is 640x360 with a HUD strip reserved above the circuit.
-// Screen coordinates: +x right, +y down. Racing runs clockwise on screen:
-// bottom straight westbound, up the left sweeper, top straight eastbound,
-// then down the right-hand side back to the start.
+// Logical view is 640x360. Screen coordinates: +x right, +y down. Racing runs
+// clockwise on screen: bottom straight westbound, up the left sweeper, top
+// straight eastbound, then down the right-hand side back to the start. The
+// sampled centreline stays a 12px margin inside the view; the bank and wall
+// may overhang the border, which the chase camera and course map cover.
 
 export const VIEW_W = 640;
 export const VIEW_H = 360;
@@ -59,8 +60,9 @@ export interface TrackDef {
   blurb: string;
   /**
    * Control points of the closed centreline spline, in racing order. Index 0
-   * sits on the start/finish line. Keep them WALL (74px) inside every edge,
-   * the bank and the wall would hang over the view border.
+   * sits on the start/finish line. The sampled centreline must stay a MARGIN
+   * (12px) inside the logical view; the bank and wall may overhang the border
+   * now that the chase camera and the auto-fitting course map cover the edges.
    */
   control: Pt[];
   /** Chevron boost strip, as lap fractions and a lateral offset. */
@@ -181,8 +183,178 @@ export const CLOCKTOWER_COMMON: TrackDef = {
   laps: { options: [3, 6, 9], def: 6 },
 };
 
+/**
+ * Ridgeline Relay: a long mountain switchback. A climbing straight along the
+ * bottom, a hairpin at each end, and a wavy top edge with two crests and a
+ * valley between them. Elevation puts a crest on the climb and on each
+ * hairpin and gives the height back on the straights: three climbs, each
+ * paid for on a descent, so the course reads as a ridgeline from the air.
+ */
+export const RIDGELINE_RELAY: TrackDef = {
+  id: 'ridgeline-relay',
+  name: 'Ridgeline Relay',
+  blurb: 'A mountain switchback: three crests, two hairpins and one long climb.',
+  control: [
+    { x: 500, y: 292 }, // 0 start/finish, bottom climbing straight
+    { x: 380, y: 297 },
+    { x: 250, y: 297 },
+    { x: 140, y: 289 },
+    { x: 94, y: 240 }, // left hairpin
+    { x: 94, y: 175 },
+    { x: 130, y: 130 }, // up onto the west crest
+    { x: 205, y: 100 },
+    { x: 285, y: 180 }, // the valley between the crests
+    { x: 365, y: 190 },
+    { x: 445, y: 112 }, // up onto the east crest
+    { x: 515, y: 100 },
+    { x: 556, y: 175 }, // right hairpin
+    { x: 556, y: 240 },
+  ],
+  // Boost on the inside of the left hairpin exit; candy on the outside line
+  // through the valley, where the committed corner rewards a clean line.
+  boost: { s0: 0.3, s1: 0.34, lat: HALF_W * 0.5 },
+  candy: [
+    { at: 0.46, lat: -HALF_W * 0.55 },
+    { at: 0.52, lat: -HALF_W * 0.55 },
+    { at: 0.58, lat: -HALF_W * 0.55 },
+  ],
+  presents: [{ at: 0.12, lat: 0 }],
+  gates: DEFAULT_GATES,
+  // Three crests: one early on the climbing straight, then one at each
+  // hairpin. The straights in between give the height back, which is what
+  // makes the hairpins read as the turns of a switchback rather than crests.
+  elev: [
+    { at: 0.0, h: 10 },
+    { at: 0.12, h: 60 }, // crest on the climbing straight
+    { at: 0.24, h: 20 }, // given back on the straight before the hairpin
+    { at: 0.38, h: 75 }, // crest at the left hairpin
+    { at: 0.5, h: 25 }, // given back down the west slope
+    { at: 0.76, h: 20 }, // across the top edge, still low
+    { at: 0.9, h: 45 }, // crest climbing into the right hairpin
+  ],
+  scenery: [{ kind: 'workshop', x: 300, y: 205 }],
+  laps: { options: [3, 6], def: 3 },
+};
+
+/**
+ * Twin Lanterns: a peanut. Two round lobes joined by a pinched waist, and the
+ * waist carries a chicane: the centreline snakes north then south through the
+ * neck on one side and mirrors that on the other, so the pinch is something
+ * you drive, not just something you see. Gentle rollers ride over the waist.
+ * The pond sits in one lobe and the workshop in the other, so the two
+ * landmarks read as the two lanterns of the name.
+ */
+export const TWIN_LANTERNS: TrackDef = {
+  id: 'twin-lanterns',
+  name: 'Twin Lanterns',
+  blurb: 'Two lantern-lit lobes joined by a pinched waist: a peanut in the snow.',
+  // The waist chicane is symmetric under a 180-degree turn about (320,180):
+  // every bottom-side point mirrors a top-side point, so both lobes stay
+  // round and both waist crossings feel the same.
+  control: [
+    { x: 580, y: 180 }, // 0 start/finish, east point of the right lobe
+    { x: 544, y: 231 },
+    { x: 461, y: 260 },
+    { x: 390, y: 260 },
+    { x: 340, y: 230 }, // chicane: pinch north into the waist
+    { x: 300, y: 240 }, // chicane: back south through the neck
+    { x: 250, y: 260 },
+    { x: 179, y: 258 },
+    { x: 96, y: 231 },
+    { x: 60, y: 180 }, // west point of the left lobe
+    { x: 96, y: 129 },
+    { x: 179, y: 100 },
+    { x: 250, y: 100 },
+    { x: 300, y: 130 }, // mirrored chicane through the waist
+    { x: 340, y: 120 },
+    { x: 390, y: 100 },
+    { x: 461, y: 100 },
+    { x: 544, y: 129 },
+  ],
+  // Boost on the inside of the right lobe's exit sweeper; candy on the outside
+  // long line through the same sweeper.
+  boost: { s0: 0.1, s1: 0.14, lat: HALF_W * 0.5 },
+  candy: [
+    { at: 0.86, lat: -HALF_W * 0.55 },
+    { at: 0.92, lat: -HALF_W * 0.55 },
+    { at: 0.98, lat: -HALF_W * 0.55 },
+  ],
+  presents: [{ at: 0.4, lat: 0 }],
+  gates: DEFAULT_GATES,
+  // Gentle rollers over the waist: two soft humps, no real climb.
+  elev: [
+    { at: 0.0, h: 8 },
+    { at: 0.25, h: 30 }, // first roller
+    { at: 0.5, h: 10 }, // the waist
+    { at: 0.75, h: 30 }, // second roller
+  ],
+  scenery: [
+    { kind: 'pond', x: 480, y: 180, rx: 48, ry: 40 },
+    { kind: 'workshop', x: 150, y: 180 },
+  ],
+  laps: { options: [3, 6, 9], def: 6 },
+};
+
+/**
+ * Starlight Point: a rounded triangle with three tight points. The longest lap
+ * in the catalogue, and each point is a climb: the profile peaks at every
+ * corner, so you launch off a crest each time you turn.
+ */
+export const STARLIGHT_POINT: TrackDef = {
+  id: 'starlight-point',
+  name: 'Starlight Point',
+  blurb: 'A rounded triangle of three tight points, each one a climb to the summit.',
+  control: [
+    { x: 596, y: 180 }, // 0 start/finish, east point
+    { x: 556, y: 228 },
+    { x: 476, y: 254 },
+    { x: 405, y: 270 },
+    { x: 344, y: 295 },
+    { x: 260, y: 318 }, // south-west point
+    { x: 162, y: 312 },
+    { x: 104, y: 270 },
+    { x: 99, y: 218 },
+    { x: 110, y: 180 },
+    { x: 99, y: 142 },
+    { x: 104, y: 90 },
+    { x: 162, y: 48 }, // north-west point
+    { x: 260, y: 42 },
+    { x: 344, y: 65 },
+    { x: 405, y: 80 },
+    { x: 476, y: 106 },
+    { x: 556, y: 132 },
+  ],
+  // Boost on the straight between two points; candy on the outside line of the
+  // first corner, where the climb wants a committed exit.
+  boost: { s0: 0.24, s1: 0.28, lat: HALF_W * 0.5 },
+  candy: [
+    { at: 0.33, lat: -HALF_W * 0.55 },
+    { at: 0.39, lat: -HALF_W * 0.55 },
+    { at: 0.45, lat: -HALF_W * 0.55 },
+  ],
+  presents: [{ at: 0.62, lat: 0 }],
+  gates: DEFAULT_GATES,
+  // A peak at each of the three points, with a descent between them: every
+  // corner is a climb out of a valley and down onto the next straight.
+  elev: [
+    { at: 0.0, h: 55 }, // east point
+    { at: 0.17, h: 15 },
+    { at: 0.33, h: 60 }, // south-west point
+    { at: 0.5, h: 15 },
+    { at: 0.67, h: 60 }, // north-west point
+    { at: 0.83, h: 15 },
+  ],
+  scenery: [{ kind: 'pond', x: 320, y: 180, rx: 60, ry: 50 }],
+  laps: { options: [3, 6], def: 3 },
+};
+
 /** The catalogue. Order is the order the course screen offers them. */
-export const TRACKS: TrackDef[] = [CLOCKTOWER_COMMON];
+export const TRACKS: TrackDef[] = [
+  CLOCKTOWER_COMMON,
+  RIDGELINE_RELAY,
+  TWIN_LANTERNS,
+  STARLIGHT_POINT,
+];
 
 export function trackById(id: string): TrackDef | undefined {
   return TRACKS.find((t) => t.id === id);
