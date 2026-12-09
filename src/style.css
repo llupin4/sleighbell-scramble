@@ -181,6 +181,7 @@ body {
 
 .panel {
   pointer-events: auto;
+  color: var(--ink);
   background: var(--panel);
   border: 0.1875rem solid var(--edge);
   /* The top edge carries the hour's warm light: workshop amber at night,
