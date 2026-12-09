@@ -2,7 +2,7 @@
 
 **[▶ Play in the browser](https://llupin4.github.io/sleighbell-scramble/)**
 
-![Sleighbell Scramble: sleds racing across the midnight pond](docs/splash.svg)
+![Sleighbell Scramble main menu: the title card beside sled racers on the millpond](docs/main-menu.png)
 
 A two-minute, lap-based sledding race across four winter courses: Clocktower
 Common's frozen millpond loop, the Ridgeline Relay switchbacks, the Twin
