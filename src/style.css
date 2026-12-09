@@ -181,6 +181,9 @@ body {
 
 .panel {
   pointer-events: auto;
+  /* Set here, not only on body: body resolves --ink from :root (the night
+     look), so text that inherits from it stayed pale on the light panels. */
+  color: var(--ink);
   background: var(--panel);
   border: 0.1875rem solid var(--edge);
   /* The top edge carries the hour's warm light: workshop amber at night,
