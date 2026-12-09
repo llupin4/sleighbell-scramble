@@ -9,11 +9,15 @@ import { TRACKS, Track, trackById, type TrackDef } from './game/track';
 import { drawCourseThumb, landmarkNames, lapSeconds, reliefWord } from './render/courseart';
 import { drawPortrait } from './render/renderer';
 import { CREATOR } from './config';
-import { TIMES, WEATHERS, type TimeOfDay, type Weather } from './render/three/conditions';
+import { TIMES, WEATHERS, TIME_PRESETS, type TimeOfDay, type Weather } from './render/three/conditions';
 
 export type Screen =
   | 'title' | 'mode' | 'course' | 'conditions' | 'deal' | 'controls'
   | 'results' | 'scores' | 'about' | 'paused' | 'none';
+
+/** Same base lookup as CharacterArt: tests run without Vite's env. */
+const ART_BASE =
+  (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? './';
 
 /** Card art is 11rem by 7.25rem on screen (see style.css) at 1rem = 16px. */
 const CARD_W = 176;
@@ -28,6 +32,9 @@ export interface UiCallbacks {
   /** A course card was taken: the game swaps its course and moves on. */
   onCourse(id: string): void;
   onConditions(time: TimeOfDay, weather: Weather, laps: number): void;
+  /** A time or weather button was pressed: the backdrop re-lights to match
+   *  before the player commits, so the pick is seen, not only read. */
+  onPreviewConditions(time: TimeOfDay, weather: Weather): void;
   onDealPick(id: string): void;
   onStart(): void;
   onRematch(): void;
@@ -57,6 +64,24 @@ export class Ui {
   private finHalves: HTMLElement[] = [];
   /** Solo races hide the P2 column from the controls dialog. */
   private solo = true;
+
+  /** The menus take their light from the hour drawn behind them (see the
+   *  [data-light] blocks in style.css). Call it whenever the scene re-lights. */
+  setLight(time: TimeOfDay): void {
+    this.root.dataset.light = time;
+  }
+
+  /** Every dialog is a wrapped present: the panel plus a ribbon band and a
+   *  bow drawn by the wrapper, outside the panel so its scrolling cannot
+   *  clip them. Returns the panel to fill. */
+  private mount(): HTMLElement {
+    const gift = el('div', 'gift');
+    const panel = el('div', 'panel');
+    const bow = el('i', 'bow');
+    gift.append(panel, bow);
+    this.root.appendChild(gift);
+    return panel;
+  }
 
   /** Called when the player picks a mode; controls the controls dialog. */
   setSolo(solo: boolean): void {
@@ -108,9 +133,9 @@ export class Ui {
     if (screen !== 'paused') this.hideFinished();
     this.root.innerHTML = '';
     this.root.classList.toggle('hidden', screen === 'none');
+    this.root.dataset.screen = screen;
     if (screen === 'none') return;
-    const panel = el('div', 'panel');
-    this.root.appendChild(panel);
+    const panel = this.mount();
     switch (screen) {
       case 'title': this.title(panel); break;
       case 'mode': this.mode(panel); break;
@@ -128,8 +153,8 @@ export class Ui {
   showDeal(cards: Character[], phase: 'p1' | 'p2', picked: string[]): void {
     this.root.innerHTML = '';
     this.root.classList.remove('hidden');
-    const panel = el('div', 'panel');
-    this.root.appendChild(panel);
+    this.root.dataset.screen = 'deal';
+    const panel = this.mount();
     txt(panel, 'h1', null, phase === 'p1' ? 'PLAYER 1 — CHOOSE YOUR SLED' : 'PLAYER 2 — CHOOSE YOUR SLED');
     if (picked.length > 0) {
       txt(panel, 'p', 'hint', `P1 has chosen ${characterById(picked[0]).name}.`);
@@ -140,15 +165,25 @@ export class Ui {
       const taken = picked.includes(c.id);
       const card = el('button', `card${taken ? ' taken' : ''}`);
       card.disabled = taken;
-      const art = document.createElement('canvas');
-      art.width = 84;
-      art.height = 96;
+      // The same front-view art the race billboards use, so the card shows
+      // the rider the player will steer. The old canvas portrait is the
+      // fallback for a character without a front frame.
+      const art = document.createElement('img');
       art.className = 'card-art';
+      art.alt = '';
+      art.src = `${ART_BASE}characters/${c.id}-front.svg`;
+      art.addEventListener('error', () => {
+        const fallback = document.createElement('canvas');
+        fallback.width = 84;
+        fallback.height = 96;
+        fallback.className = 'card-art pixel';
+        art.replaceWith(fallback);
+        drawPortrait(fallback, c.id);
+      });
       card.appendChild(art);
       txt(card, 'span', 'card-name', c.name);
       if (!taken) card.addEventListener('click', () => this.cb.onDealPick(c.id));
       row.appendChild(card);
-      drawPortrait(art, c.id);
     }
     txt(panel, 'p', 'hint', 'Characters handle alike — pick by silhouette.');
   }
@@ -157,8 +192,7 @@ export class Ui {
     this.hideFinished();
     this.root.innerHTML = '';
     this.root.classList.remove('hidden');
-    const panel = el('div', 'panel');
-    this.root.appendChild(panel);
+    const panel = this.mount();
     txt(panel, 'h1', null, 'FINAL STANDINGS');
 
     const table = el('table', 'results');
@@ -193,7 +227,14 @@ export class Ui {
   }
 
   private title(panel: HTMLElement): void {
-    txt(panel, 'h1', null, 'SLEIGHBELL SCRAMBLE');
+    // Two lines so the title can run large in the left-hand column and leave
+    // the attract race visible on the right.
+    const h1 = el('h1', 'title-word');
+    // The second word steps right, like a racer logo set on a slant.
+    const second = el('span', 'title-step');
+    second.textContent = 'SCRAMBLE';
+    h1.append('SLEIGHBELL', el('br'), second);
+    panel.appendChild(h1);
     txt(panel, 'p', 'tagline', 'Fun holiday races around the millpond — candy, presents and a friendly bell.');
     const btns = el('div', 'btn-row');
     panel.appendChild(btns);
@@ -294,6 +335,7 @@ export class Ui {
     check.checked = this.customize;
     check.addEventListener('change', () => {
       this.customize = check.checked;
+      if (this.customize) this.cb.onPreviewConditions(this.selTime, this.selWeather);
       this.show('conditions');
     });
     const span = el('span');
@@ -320,8 +362,16 @@ export class Ui {
       for (const [t, label] of timeLabels) {
         button(timeStack, label, () => {
           this.selTime = t;
+          this.cb.onPreviewConditions(this.selTime, this.selWeather);
           this.show('conditions');
         }, t === this.selTime ? 'sel' : '');
+        // Swatch from the preset itself: sky behind, workshop window in front,
+        // so the chip cannot drift from what the scene draws.
+        const b = timeStack.lastElementChild as HTMLElement;
+        const p = TIME_PRESETS[t];
+        b.style.setProperty('--sky', hex(p.bg));
+        b.style.setProperty('--window', hex(p.windowColor));
+        b.classList.add('time-btn');
       }
 
       const weatherCol = el('div', 'cond-col');
@@ -337,6 +387,7 @@ export class Ui {
       for (const [w, label] of weatherLabels) {
         button(weatherStack, label, () => {
           this.selWeather = w;
+          this.cb.onPreviewConditions(this.selTime, this.selWeather);
           this.show('conditions');
         }, w === this.selWeather ? 'sel' : '');
       }
@@ -423,7 +474,8 @@ export class Ui {
         ? 'Auto-accelerate is on. Braking tightens your turn. The arrow keys work in Solo too. Roaming coins and presents appear at random places on the course.'
         : 'Auto-accelerate is on. Braking tightens your turn. Roaming coins and presents appear at random places on the course.',
     );
-    const btns = el('div', 'btn-row');
+    // Side by side: stacked, the two buttons pushed Back below the fold.
+    const btns = el('div', 'btn-row inline');
     panel.appendChild(btns);
     button(btns, 'Start Race', () => this.cb.onStart(), 'primary');
     button(btns, 'Back', () => this.cb.onBack());
@@ -533,6 +585,10 @@ function button(parent: HTMLElement, label: string, onClick: () => void, cls = '
   b.textContent = label;
   b.addEventListener('click', onClick);
   parent.appendChild(b);
+}
+
+function hex(n: number): string {
+  return `#${n.toString(16).padStart(6, '0')}`;
 }
 
 function ordinal(n: number): string {
