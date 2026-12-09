@@ -91,6 +91,10 @@ class Game {
         this.raceLaps = laps;
         this.startDeal();
       },
+      onPreviewConditions: (time, weather) => {
+        this.renderer?.applyConditions(time, weather);
+        this.ui.setLight(time);
+      },
       onDealPick: (id) => this.dealPick(id),
       onStart: () => this.startRace(),
       onRematch: () => this.startRace(),
@@ -218,6 +222,7 @@ class Game {
     const time = TIMES[Math.floor(Math.random() * TIMES.length)];
     const weather = WEATHERS[Math.floor(Math.random() * WEATHERS.length)];
     this.renderer?.applyConditions(time, weather);
+    this.ui.setLight(time);
     this.renderer?.setAttract(true);
   }
 
@@ -228,6 +233,7 @@ class Game {
     this.raceId = newRaceId();
     this.sim = new Sim(this.track, this.lineup, Math.random, this.raceLaps);
     this.renderer?.applyConditions(this.timeOfDay, this.weather);
+    this.ui.setLight(this.timeOfDay);
     this.ui.hideFinished();
     this.paused = false;
     this.sinceBell = null;

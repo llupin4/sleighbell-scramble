@@ -12,6 +12,121 @@
   src: url('./assets/fonts/baloo2.woff2') format('woff2');
 }
 
+/* Menu light. The panels take their colours from the hour the scene behind
+   them is lit for (TIME_PRESETS in src/render/three/conditions.ts), so a
+   dusk backdrop gets a dusk menu. Ui.setLight() sets data-light on #ui.
+   :root holds the night look, which is also what the toast, the FINISHED!
+   callout and a menu shown before any light is set fall back to. */
+:root {
+  --panel: rgba(16, 20, 44, 0.94);
+  --edge: #3a4370;
+  --lit: #ffb84d;
+  --drop: rgba(0, 0, 0, 0.65);
+  --ink: #f2f4ff;
+  --ink-soft: #cdd4ef;
+  --ink-dim: #aab3d9;
+  --ink-faint: #8b94bd;
+  --accent: #ffd23f;
+  --accent-hi: #ffe08a;
+  --h-shadow: rgba(0, 0, 0, 0.7);
+  --btn: #232b52;
+  --btn-edge: #4a5588;
+  --btn-hi: #2e3866;
+  --go: #d9a441;
+  --go-edge: #f0c060;
+  --go-hi: #e8b558;
+  --go-ink: #141a35;
+  --rule: #2c3560;
+  --tag: #1a2142;
+  --mark: rgba(255, 210, 63, 0.09);
+  /* Ribbon colours come from the roster: Santa's red, Pip's green (darkened
+     so white text on it stays readable). They do not change with the hour:
+     the present is the same present at noon and at night. */
+  --ribbon: #d63c3c;
+  --ribbon2: #23733a;
+  --plum: #3a2440;
+  --edge-deep: #252c52;
+  --slant: -11deg;
+}
+
+/* Morning: pale blue-grey snow light, peach sun on the edges, brick ink. */
+#ui[data-light='morning'] {
+  --edge-deep: #6f84ab;
+  --panel: rgba(222, 230, 244, 0.93);
+  --edge: #8ea3c8;
+  --lit: #e8a35c;
+  --drop: rgba(30, 40, 80, 0.45);
+  --ink: #1b2140;
+  --ink-soft: #2c3558;
+  --ink-dim: #3c4670;
+  --ink-faint: #4f5a84;
+  --accent: #a4421c;
+  --accent-hi: #c4562a;
+  --h-shadow: rgba(232, 163, 92, 0.45);
+  --btn: #f4f7fd;
+  --btn-edge: #8ea3c8;
+  --btn-hi: #ffffff;
+  --go: #ffcf94;
+  --go-edge: #c98a4a;
+  --go-hi: #ffdcae;
+  --go-ink: #1b2140;
+  --rule: #b4c2dc;
+  --tag: #e9eef8;
+  --mark: rgba(232, 163, 92, 0.2);
+}
+
+/* Noon: the snow reads almost white, so the panel does too; sky-blue ink. */
+#ui[data-light='noon'] {
+  --edge-deep: #5f86b8;
+  --panel: rgba(240, 246, 255, 0.93);
+  --edge: #7fa6d6;
+  --lit: #3f78c0;
+  --drop: rgba(30, 40, 80, 0.4);
+  --ink: #10203f;
+  --ink-soft: #22345a;
+  --ink-dim: #34466e;
+  --ink-faint: #4a5c86;
+  --accent: #1d5aa0;
+  --accent-hi: #2a72c4;
+  --h-shadow: rgba(63, 120, 192, 0.25);
+  --btn: #ffffff;
+  --btn-edge: #7fa6d6;
+  --btn-hi: #e8f1fd;
+  --go: #ffd23f;
+  --go-edge: #c9a020;
+  --go-hi: #ffdd66;
+  --go-ink: #10203f;
+  --rule: #c3d4ec;
+  --tag: #e6eefa;
+  --mark: rgba(63, 120, 192, 0.12);
+}
+
+/* Dusk: violet sky, the orange rim light that catches the fir caps. */
+#ui[data-light='dusk'] {
+  --edge-deep: #4a2f5c;
+  --panel: rgba(40, 24, 52, 0.92);
+  --edge: #6e4a80;
+  --lit: #ff9a5c;
+  --drop: rgba(0, 0, 0, 0.6);
+  --ink: #fbf0ff;
+  --ink-soft: #eadcf2;
+  --ink-dim: #d9c2e4;
+  --ink-faint: #bca4cc;
+  --accent: #ffb27a;
+  --accent-hi: #ffc89e;
+  --h-shadow: rgba(0, 0, 0, 0.6);
+  --btn: #4a2f5c;
+  --btn-edge: #7a5690;
+  --btn-hi: #5a3a70;
+  --go: #ff9a5c;
+  --go-edge: #ffc08f;
+  --go-hi: #ffb07c;
+  --go-ink: #2a1430;
+  --rule: #5a3c6c;
+  --tag: #34203f;
+  --mark: rgba(255, 154, 92, 0.14);
+}
+
 * {
   box-sizing: border-box;
 }
@@ -28,7 +143,7 @@ body {
   padding: 0;
   height: 100%;
   background: #0b0e1d;
-  color: #f2f4ff;
+  color: var(--ink);
   font-family: 'Baloo 2', 'Trebuchet MS', sans-serif;
   overflow: hidden;
 }
@@ -66,8 +181,11 @@ body {
 
 .panel {
   pointer-events: auto;
-  background: rgba(16, 20, 44, 0.94);
-  border: 0.1875rem solid #3a4370;
+  background: var(--panel);
+  border: 0.1875rem solid var(--edge);
+  /* The top edge carries the hour's warm light: workshop amber at night,
+     the low sun in the morning, the orange rim at dusk. */
+  border-top-color: var(--lit);
   border-radius: 0.375rem;
   padding: 1.375rem 1.875rem;
   max-width: 41.25rem;
@@ -75,7 +193,7 @@ body {
   overflow-y: auto;
   text-align: center;
   /* Hard offset shadow, no blur: cabinet, not soft UI. */
-  box-shadow: 0.375rem 0.375rem 0 rgba(0, 0, 0, 0.65);
+  box-shadow: 0.375rem 0.375rem 0 var(--drop);
 }
 
 /* The launch confirm dialog is wide: two tables side by side, no scrolling. */
@@ -121,38 +239,38 @@ body {
 
 .panel h1 {
   margin: 0 0 0.875rem;
-  color: #ffd23f;
+  color: var(--accent);
   font-size: 1.5rem;
   letter-spacing: 0.125rem;
-  text-shadow: 0.125rem 0.125rem 0 rgba(0, 0, 0, 0.7);
+  text-shadow: 0.125rem 0.125rem 0 var(--h-shadow);
 }
 
 .panel h2 {
   margin: 1.25rem 0 0.625rem;
-  color: #ffd23f;
+  color: var(--accent);
   font-size: 1rem;
   letter-spacing: 0.125rem;
-  text-shadow: 0.0625rem 0.0625rem 0 rgba(0, 0, 0, 0.7);
+  text-shadow: 0.0625rem 0.0625rem 0 var(--h-shadow);
 }
 
 .tagline {
-  color: #aab3d9;
+  color: var(--ink-dim);
   margin: 0 0 1.125rem;
 }
 
 .hint {
-  color: #8b94bd;
+  color: var(--ink-faint);
   font-size: 0.75rem;
   margin: 0.875rem 0 0;
 }
 
 .empty {
-  color: #aab3d9;
+  color: var(--ink-dim);
   font-style: italic;
 }
 
 .scoring-rule {
-  color: #cdd4ef;
+  color: var(--ink-soft);
   font-size: 0.75rem;
   line-height: 1.5;
 }
@@ -168,10 +286,10 @@ body {
 .menu-btn {
   min-width: 13.75rem;
   padding: 0.625rem 1.125rem;
-  background: #232b52;
-  border: 0.125rem solid #4a5588;
+  background: var(--btn);
+  border: 0.125rem solid var(--btn-edge);
   border-radius: 0.25rem;
-  color: #f2f4ff;
+  color: var(--ink);
   font-family: inherit;
   font-size: 0.875rem;
   font-weight: 700;
@@ -182,7 +300,7 @@ body {
 }
 
 .menu-btn:hover {
-  background: #2e3866;
+  background: var(--btn-hi);
 }
 
 .menu-btn:active {
@@ -191,18 +309,18 @@ body {
 }
 
 .menu-btn:focus-visible {
-  outline: 0.125rem solid #ffd23f;
+  outline: 0.125rem solid var(--accent);
   outline-offset: 0.125rem;
 }
 
 .menu-btn.primary {
-  background: #d9a441;
-  border-color: #f0c060;
-  color: #141a35;
+  background: var(--go);
+  border-color: var(--go-edge);
+  color: var(--go-ink);
 }
 
 .menu-btn.primary:hover {
-  background: #e8b558;
+  background: var(--go-hi);
 }
 
 /* Conditions: opt-in picker with a time-of-day column and a weather column. */
@@ -212,7 +330,7 @@ body {
   justify-content: center;
   gap: 0.5rem;
   margin: 0.125rem 0 0.625rem;
-  color: #f2f4ff;
+  color: var(--ink);
   cursor: pointer;
   font-size: 0.875rem;
 }
@@ -220,7 +338,7 @@ body {
 .check-row input {
   width: 1rem;
   height: 1rem;
-  accent-color: #ffd23f;
+  accent-color: var(--accent);
   cursor: pointer;
 }
 
@@ -239,7 +357,7 @@ body {
 
 .cond-col h2 {
   margin: 0 0 0.5rem;
-  color: #aab3d9;
+  color: var(--ink-dim);
   font-size: 0.75rem;
   letter-spacing: 0.125rem;
 }
@@ -256,9 +374,9 @@ body {
 }
 
 .menu-btn.sel {
-  background: #2e3866;
-  border-color: #ffd23f;
-  color: #ffd23f;
+  background: var(--btn-hi);
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 /* Character deal */
@@ -271,19 +389,19 @@ body {
 }
 
 .card {
-  background: #232b52;
-  border: 0.1875rem solid #4a5588;
+  background: var(--btn);
+  border: 0.1875rem solid var(--btn-edge);
   border-radius: 0.375rem;
   padding: 0.5rem;
   cursor: pointer;
-  color: #f2f4ff;
+  color: var(--ink);
   font-family: inherit;
   box-shadow: 0.1875rem 0.1875rem 0 rgba(0, 0, 0, 0.55);
 }
 
 .card:hover:not(.taken) {
-  border-color: #ffd23f;
-  background: #2e3866;
+  border-color: var(--accent);
+  background: var(--btn-hi);
 }
 
 .card.taken {
@@ -334,7 +452,7 @@ body {
   margin-top: 0.1875rem;
   font-size: 0.625rem;
   line-height: 1.3;
-  color: #aab3d9;
+  color: var(--ink-dim);
 }
 
 .course-tags {
@@ -350,9 +468,9 @@ body {
   font-weight: 700;
   letter-spacing: 0.03em;
   text-transform: uppercase;
-  color: #cdd4ef;
-  background: #1a2142;
-  border: 0.0625rem solid #3a4370;
+  color: var(--ink-soft);
+  background: var(--tag);
+  border: 0.0625rem solid var(--edge);
   border-radius: 0.1875rem;
   padding: 0.0625rem 0.3125rem;
   white-space: nowrap;
@@ -367,21 +485,21 @@ table {
 th,
 td {
   padding: 0.3125rem 0.75rem;
-  border-bottom: 0.0625rem solid #2c3560;
+  border-bottom: 0.0625rem solid var(--rule);
   font-size: 0.75rem;
   text-align: left;
 }
 
 th {
-  color: #ffd23f;
+  color: var(--accent);
 }
 
 .human-row td {
-  background: rgba(255, 210, 63, 0.09);
+  background: var(--mark);
 }
 
 .breakdown {
-  color: #cdd4ef;
+  color: var(--ink-soft);
   font-size: 0.75rem;
   margin: 0.375rem 0 0;
 }
@@ -392,7 +510,7 @@ th {
 }
 
 .controls td:first-child {
-  color: #aab3d9;
+  color: var(--ink-dim);
 }
 
 /* The controls dialog packs two tables onto one screen: tighter cells and a
@@ -413,9 +531,9 @@ th {
   left: 50%;
   transform: translateX(-50%);
   background: rgba(16, 20, 44, 0.95);
-  border: 0.125rem solid #d9a441;
+  border: 0.125rem solid var(--go);
   border-radius: 0.25rem;
-  color: #ffd23f;
+  color: var(--accent);
   font-size: 0.75rem;
   font-weight: 700;
   padding: 0.5rem 1rem;
@@ -461,7 +579,7 @@ th {
   font-size: 1.5rem;
   font-weight: 800;
   letter-spacing: 0.28em;
-  color: #f2f4ff;
+  color: var(--ink);
   text-shadow: 0 0.15rem 0 #10142c;
 }
 
@@ -469,7 +587,7 @@ th {
   font-size: 4.5rem;
   font-weight: 800;
   line-height: 1;
-  color: #ffd23f;
+  color: var(--accent);
   text-shadow: 0 0.3rem 0 #10142c, 0 0 2rem rgba(255, 210, 63, 0.45);
 }
 
@@ -522,11 +640,329 @@ th {
 
 /* About page: the creator credit links out to GitHub. */
 .panel a {
-  color: #ffd23f;
+  color: var(--accent);
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
 
 .panel a:hover {
-  color: #ffe08a;
+  color: var(--accent-hi);
+}
+
+/* Title: the menu steps to the left third so the attract race, the most
+   festive thing on screen, is not hidden behind a centred box. */
+#ui[data-screen='title'] {
+  justify-content: flex-start;
+  padding-left: 6%;
+}
+
+#ui[data-screen='title'] .panel {
+  text-align: left;
+  max-width: 22rem;
+}
+
+#ui[data-screen='title'] .btn-row {
+  align-items: stretch;
+}
+
+.panel h1.title-word {
+  font-size: 3rem;
+  line-height: 0.92;
+  letter-spacing: 0.0625rem;
+  margin-bottom: 0.75rem;
+  text-shadow: 0.1875rem 0.1875rem 0 var(--h-shadow);
+}
+
+/* Time-of-day chips: the preset's sky with its workshop window lit in it. */
+.menu-btn.time-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.menu-btn.time-btn::before {
+  content: '';
+  flex: none;
+  width: 1.25rem;
+  height: 0.875rem;
+  border: 0.0625rem solid var(--btn-edge);
+  border-radius: 0.125rem;
+  background:
+    linear-gradient(var(--window), var(--window)) 72% 70% / 0.3125rem 0.375rem no-repeat,
+    var(--sky);
+}
+
+/* Character cards show the race art, so they are drawn smooth, not pixelated. */
+img.card-art {
+  width: 6rem;
+  height: 6rem;
+  object-fit: contain;
+  image-rendering: auto;
+  margin: 0 auto;
+  transition: transform 0.15s ease-out;
+}
+
+.card:hover:not(.taken) img.card-art,
+.card:focus-visible img.card-art {
+  /* The rider leans as if into the pond bend. */
+  transform: rotate(-6deg) translateY(-0.125rem);
+}
+
+.card-name {
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  img.card-art {
+    transition: none;
+  }
+}
+
+/* ---- Wrapped racer ------------------------------------------------------
+   A 90s arcade racer menu wrapped like the mystery presents on the course:
+   slanted italic buttons with a ribbon stripe, a ribbon band and bow on
+   every dialog, gift-tag chips and a peppermint (the candy pickup) marking
+   the button in focus. Decoration stays in padding and edges; text, tables
+   and buttons keep their full contrast and size. */
+
+.gift {
+  position: relative;
+  pointer-events: none;
+}
+
+/* The ribbon: runs down the panel's left padding and past both edges, as
+   if it wraps under the box. Stitching is a hard-stopped repeat, not a fade. */
+.gift::before {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  top: -0.5rem;
+  bottom: -0.875rem;
+  left: 0.5rem;
+  width: 0.75rem;
+  background:
+    repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.75) 0 0.375rem, transparent 0.375rem 0.75rem)
+      50% 0 / 0.125rem 100% no-repeat,
+    var(--ribbon);
+  border-left: 0.125rem solid var(--plum);
+  border-right: 0.125rem solid var(--plum);
+  box-shadow: 0.1875rem 0.1875rem 0 var(--drop);
+}
+
+.gift .bow {
+  position: absolute;
+  z-index: 3;
+  top: -1.375rem;
+  left: -0.75rem;
+  width: 3.25rem;
+  height: 2.5rem;
+  background: url('./assets/bow.svg') center / contain no-repeat;
+  transform: rotate(-14deg);
+}
+
+/* Mismatched sides: a thin lit top, heavier right and bottom like the shaded
+   faces of a box, and one corner cut round where the others stay square. */
+.panel {
+  border-width: 0.1875rem 0.375rem 0.5625rem 0.1875rem;
+  border-right-color: var(--edge-deep);
+  border-bottom-color: var(--edge-deep);
+  border-radius: 0.25rem 1.75rem 0.25rem 0.75rem;
+  padding-left: 2.25rem;
+}
+
+.panel.wide,
+.panel.tight {
+  padding-left: 2rem;
+}
+
+/* Headings: italic by slant, the racer way; Baloo 2 has no italic cut. */
+.panel h1 {
+  transform: skewX(var(--slant));
+  text-shadow:
+    0.125rem 0.125rem 0 var(--ribbon),
+    0.25rem 0.25rem 0 var(--h-shadow);
+}
+
+/* Section labels become ribbon tabs with ragged, unequal ends. */
+.panel h2,
+.cond-col h2 {
+  display: inline-block;
+  padding: 0.0625rem 0.75rem 0.0625rem 0.5rem;
+  background: var(--ribbon2);
+  color: #ffffff;
+  text-shadow: none;
+  border-left: 0.3125rem solid var(--ribbon);
+  transform: skewX(var(--slant));
+  box-shadow: 0.125rem 0.125rem 0 var(--drop);
+}
+
+.cond-col h2 {
+  align-self: center;
+  font-size: 0.6875rem;
+}
+
+/* Title: the box sits crooked on the snow, the logo stacks and steps right. */
+#ui[data-screen='title'] .gift {
+  transform: rotate(-2.5deg);
+}
+
+.panel h1.title-word {
+  font-size: 3.25rem;
+  line-height: 0.9;
+  text-shadow:
+    0.1875rem 0.1875rem 0 var(--ribbon),
+    0.375rem 0.375rem 0 var(--h-shadow);
+}
+
+.title-step {
+  display: inline-block;
+  margin-left: 2rem;
+  color: var(--ink);
+}
+
+/* Buttons: parallelograms with a ribbon stripe on the leading edge. The
+   stripe colour alternates down a row, red then green, like wrapping. */
+.menu-btn {
+  --stripe: var(--ribbon);
+  position: relative;
+  transform: skewX(var(--slant));
+  border-width: 0.125rem 0.125rem 0.25rem 0.125rem;
+  border-bottom-color: var(--edge-deep);
+  padding-left: 1.5rem;
+  box-shadow:
+    inset 0.4375rem 0 0 var(--stripe),
+    0.1875rem 0.1875rem 0 var(--drop);
+  transition: box-shadow 0.08s;
+}
+
+.btn-row .menu-btn:nth-child(even),
+.cond-stack .menu-btn:nth-child(even) {
+  --stripe: var(--ribbon2);
+}
+
+.menu-btn:hover,
+.menu-btn:focus-visible {
+  box-shadow:
+    inset 0.75rem 0 0 var(--stripe),
+    0.1875rem 0.1875rem 0 var(--drop);
+}
+
+.menu-btn:active {
+  transform: skewX(var(--slant)) translate(0.125rem, 0.125rem);
+  box-shadow: inset 0.75rem 0 0 var(--stripe);
+}
+
+.menu-btn.primary {
+  border-bottom-color: var(--go-edge);
+  font-size: 0.9375rem;
+}
+
+/* The peppermint: a candy disc pinned to the stripe of the button in focus
+   or the chosen option. It sits half over the edge, inside the panel padding. */
+.menu-btn::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: -0.625rem;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-top: -0.5625rem;
+  border-radius: 50%;
+  border: 0.125rem solid var(--plum);
+  background: repeating-conic-gradient(#d63c3c 0 45deg, #ffffff 0 90deg);
+  /* Undo the button's slant so the candy stays round. */
+  transform: skewX(calc(var(--slant) * -1)) scale(0);
+  transition: transform 0.12s ease-out;
+}
+
+.menu-btn:hover::after,
+.menu-btn:focus-visible::after,
+.menu-btn.sel::after {
+  transform: skewX(calc(var(--slant) * -1)) scale(1);
+}
+
+.menu-btn:hover::after {
+  animation: mint-spin 1.2s linear infinite;
+}
+
+@keyframes mint-spin {
+  from {
+    transform: skewX(calc(var(--slant) * -1)) rotate(0deg);
+  }
+  to {
+    transform: skewX(calc(var(--slant) * -1)) rotate(360deg);
+  }
+}
+
+/* Cards lie in a loose pile, each at its own tilt; hover picks one up. */
+.card {
+  position: relative;
+  border-width: 0.1875rem 0.1875rem 0.375rem 0.1875rem;
+  border-bottom-color: var(--edge-deep);
+  border-radius: 0.25rem 0.875rem 0.25rem 0.5rem;
+  transition: transform 0.12s ease-out;
+}
+
+.cards .card:nth-child(4n + 1) { transform: rotate(-1.75deg); }
+.cards .card:nth-child(4n + 2) { transform: rotate(1deg) translateY(0.25rem); }
+.cards .card:nth-child(4n + 3) { transform: rotate(-0.5deg); }
+.cards .card:nth-child(4n + 4) { transform: rotate(2deg) translateY(0.125rem); }
+
+.cards .card:hover:not(.taken),
+.cards .card:focus-visible {
+  transform: rotate(0deg) translateY(-0.375rem);
+  z-index: 1;
+}
+
+/* The chosen course is the wrapped one: red ribbon edge and its own bow. */
+.card.sel {
+  border-color: var(--ribbon);
+  border-bottom-color: var(--plum);
+}
+
+.card.sel::after {
+  content: '';
+  position: absolute;
+  top: -1.125rem;
+  right: -0.75rem;
+  width: 2.5rem;
+  height: 1.875rem;
+  background: url('./assets/bow.svg') center / contain no-repeat;
+  transform: rotate(16deg);
+}
+
+/* Course facts as gift tags: a pointed end with a punched hole. */
+.course-tags i {
+  padding-left: 0.75rem;
+  border: none;
+  border-radius: 0 0.1875rem 0.1875rem 0;
+  background:
+    radial-gradient(circle at 0.4rem 50%, var(--btn) 0 0.1rem, transparent 0.1rem),
+    var(--tag);
+  clip-path: polygon(0.375rem 0, 100% 0, 100% 100%, 0.375rem 100%, 0 50%);
+}
+
+/* FINISHED! callout in the same slanted racer type. */
+.finished .fin-word,
+.finished .fin-place {
+  transform: skewX(var(--slant));
+}
+
+.finished .fin-place {
+  text-shadow:
+    0.25rem 0.25rem 0 var(--ribbon),
+    0.5rem 0.5rem 0 #10142c;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-btn,
+  .menu-btn::after,
+  .card {
+    transition: none;
+  }
+
+  .menu-btn:hover::after {
+    animation: none;
+  }
 }
