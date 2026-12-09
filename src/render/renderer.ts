@@ -573,7 +573,7 @@ export class Renderer {
       }
       const flash = this.itemFlash[slot];
       if (flash && state.now < flash.until) {
-        drawItemToast(ctx, r.x + r.w / 2, r.y + r.h - 26 * hs, flash.text, (flash.until - state.now) / 0.5, hs);
+        drawItemToast(ctx, r.x + r.w / 2, r.y + r.h - 66 * hs, flash.text, (flash.until - state.now) / 0.5, hs);
       }
     });
     if (humans.length > 1) {

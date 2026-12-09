@@ -656,7 +656,8 @@ describe('HUD overlay', () => {
     drawItemToast(ctx, 320, 300, 'PUFF! SHIFT TO THROW', 0.8);
     const texts = ctx.calls.filter((c) => c.op === 'fillText' && c.style).map((c) => c.style!);
     expect(texts).toContain('PUFF! SHIFT TO THROW');
-    expect(ctx.calls.some((c) => c.op === 'fillRect')).toBe(true);
+    // The toast sits on a slanted plate: a filled path, not a rectangle.
+    expect(ctx.calls.some((c) => c.op === 'fill')).toBe(true);
     expect(ctx.badArgs).toBe(0);
   });
 
