@@ -609,6 +609,7 @@ export function buildCourse(track: Track): CourseRefs {
   const towerSpot = track.sceneryOf('tower');
   if (towerSpot) {
     const tower = makeClocktower();
+    tower.name = 'clocktower';
     tower.position.set(wx(towerSpot.x), ws(ground(towerSpot.x, towerSpot.y)), wz(towerSpot.y));
     // Face the +z clock dial toward the point the def names.
     tower.rotation.y = Math.atan2(
@@ -621,6 +622,7 @@ export function buildCourse(track: Track): CourseRefs {
   const workshopSpot = track.sceneryOf('workshop');
   if (workshopSpot) {
     const workshop = makeWorkshop();
+    workshop.name = 'workshop';
     workshop.position.set(
       wx(workshopSpot.x), ws(ground(workshopSpot.x, workshopSpot.y)), wz(workshopSpot.y),
     );

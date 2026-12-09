@@ -8,7 +8,7 @@
 
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
-import { Track, HALF_W, CLOCKTOWER_COMMON, TRACKS } from '../src/game/track';
+import { Track, HALF_W, BANK, CLOCKTOWER_COMMON, TRACKS } from '../src/game/track';
 import { buildCourse, buildSky, buildLights, makeTree, makeWorkshop } from '../src/render/three/course';
 import { chasePose, CAM3D } from '../src/render/three/camera3d';
 import { pickFrame, interpRacer, rear34Variant } from '../src/render/three/racers3d';
@@ -90,6 +90,49 @@ describe('three course generation', () => {
             expect(v.y - groundY(courseTrack, v.x, v.z), `${def.id} ${mesh.name} quad ${i}`).toBeGreaterThanOrEqual(0);
           }
         }
+      }
+    }
+  });
+
+  it('keeps every landmark building clear of the groomed course', () => {
+    // The main portion of a course — the road plus the bank a sled rides —
+    // must stay free of buildings; landmarks stand beside it. Ponds are flat
+    // ice tucked under the bank by design, so they are not checked here.
+    const keep = ws(HALF_W + BANK);
+    for (const def of TRACKS) {
+      const courseTrack = new Track(def);
+      const { group } = buildCourse(courseTrack);
+      group.updateMatrixWorld(true);
+      for (const name of ['workshop', 'clocktower']) {
+        const building = group.getObjectByName(name);
+        if (!building) continue;
+        // Footprint rectangle in the building's own frame: the XZ bounds of
+        // its drawn vertices un-yawed, so a turned tower is not over-measured.
+        const box = new THREE.Box2();
+        const v = new THREE.Vector3();
+        const p2 = new THREE.Vector2();
+        building.traverse((o) => {
+          const mesh = o as THREE.Mesh;
+          if (!mesh.isMesh) return;
+          const pos = mesh.geometry.getAttribute('position');
+          mesh.updateWorldMatrix(true, false);
+          for (let i = 0; i < pos.count; i++) {
+            v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+            building.worldToLocal(v);
+            box.expandByPoint(p2.set(v.x, v.z));
+          }
+        });
+        // Every centreline sample, un-yawed the same way, stays outside it.
+        let worst = Infinity;
+        for (let i = 0; i < courseTrack.samples.length; i += 2) {
+          const p = courseTrack.samples[i];
+          v.set(wx(p.x), 0, wz(p.y));
+          building.worldToLocal(v);
+          const dx = Math.max(box.min.x - v.x, 0, v.x - box.max.x);
+          const dz = Math.max(box.min.y - v.z, 0, v.z - box.max.y);
+          worst = Math.min(worst, Math.hypot(dx, dz));
+        }
+        expect(worst, `${def.id} ${name} footprint vs centreline`).toBeGreaterThanOrEqual(keep);
       }
     }
   });

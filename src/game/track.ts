@@ -175,10 +175,13 @@ export const CLOCKTOWER_COMMON: TrackDef = {
   gates: DEFAULT_GATES,
   // Flat: the Common is a millpond loop, so its hills are the snow banks.
   elev: [],
+  // Buildings stand wholly outside HALF_W + BANK, the surface a sled rides;
+  // tests/three.test.ts measures every drawn footprint against it. The pond
+  // is flat ice tucked under the bank, so it may hug the sweeper.
   scenery: [
     { kind: 'pond', x: 445, y: 204, rx: 55, ry: 46 },
-    { kind: 'tower', x: 599, y: 118, faceX: 455, faceY: 150 },
-    { kind: 'workshop', x: 300, y: 62 },
+    { kind: 'tower', x: 606, y: 112, faceX: 455, faceY: 150 },
+    { kind: 'workshop', x: 274, y: 54 },
   ],
   laps: { options: [3, 6, 9], def: 6 },
 };
@@ -232,7 +235,10 @@ export const RIDGELINE_RELAY: TrackDef = {
     { at: 0.76, h: 20 }, // across the top edge, still low
     { at: 0.9, h: 45 }, // crest climbing into the right hairpin
   ],
-  scenery: [{ kind: 'workshop', x: 300, y: 205 }],
+  // The valley floor is too narrow for a building — banks on both legs of
+  // the dip and firs between them — so the workshop stands in the saddle
+  // above the valley, between the crests, clear of road and bank.
+  scenery: [{ kind: 'workshop', x: 332, y: 80 }],
   laps: { options: [3, 6], def: 3 },
 };
 
@@ -290,7 +296,8 @@ export const TWIN_LANTERNS: TrackDef = {
   ],
   scenery: [
     { kind: 'pond', x: 480, y: 180, rx: 48, ry: 40 },
-    { kind: 'workshop', x: 150, y: 180 },
+    // Left-lobe middle: far enough in that no bank of the lobe reaches it.
+    { kind: 'workshop', x: 170, y: 180 },
   ],
   laps: { options: [3, 6, 9], def: 6 },
 };
