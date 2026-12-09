@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 96 96">
+  <!-- Mrs. Claus, front view. Same sled, design space (96x96) and runner
+       contact at y=92 as Juniper's front. -->
+  <g stroke="#3a2440" stroke-linecap="round" stroke-linejoin="round">
+
+    <!-- Broad shadow shapes. -->
+    <g stroke="none" fill="#141028" opacity="0.38">
+      <ellipse cx="48" cy="90" rx="21" ry="5"/>
+      <ellipse cx="48" cy="80" rx="11" ry="4.5"/>
+    </g>
+
+    <!-- Runner tips curling toward the viewer, tucked at the deck ends. -->
+    <path d="M36 91 Q33 87 35 82" fill="none" stroke="#3a2440" stroke-width="3.4"/>
+    <path d="M36 91 Q33 87 35 82" fill="none" stroke="#d9ab4a" stroke-width="1.8"/>
+    <path d="M60 91 Q63 87 61 82" fill="none" stroke="#3a2440" stroke-width="3.4"/>
+    <path d="M60 91 Q63 87 61 82" fill="none" stroke="#d9ab4a" stroke-width="1.8"/>
+
+    <!-- Deck front edge. -->
+    <path d="M36 85 L60 85" fill="none" stroke="#3a2440" stroke-width="6"/>
+    <path d="M36 85 L60 85" fill="none" stroke="#8a5a33" stroke-width="3.8"/>
+
+    <!-- Rider front: pink coat, cream collar, hem. -->
+    <!-- Broad shoulders meeting the head; cream fur hem only. -->
+    <path d="M38 66 Q36 54 42 46 Q48 40 54 46 Q60 54 58 66 Q48 70 38 66 Z"
+          fill="#c25a8a" stroke-width="2"/>
+    <path d="M48 41 Q55 44 58 52 Q59 60 58 66 Q53 68 48 68 Q53 64 53 54 Q53 46 48 41 Z"
+          fill="#a34872" stroke="none"/>
+    <path d="M42 63 Q48 66 54 63" fill="none" stroke="#f5e6ee" stroke-width="2.4"/>
+
+    <!-- From the front the arms hug the body: little mitten nubs grip the
+         rail's sides. -->
+
+    <!-- Nose rail arch in front of the chest. -->
+    <path d="M38 76 Q37 59 48 56 Q59 59 58 76" fill="none" stroke="#3a2440" stroke-width="5.6"/>
+    <path d="M38 76 Q37 59 48 56 Q59 59 58 76" fill="none" stroke="#c98d54" stroke-width="3.6"/>
+    <path d="M41 71 Q40 62 46 58" fill="none" stroke="#e0b183" stroke-width="1.4"/>
+    <circle cx="37" cy="63" r="2.3" fill="#f5e6ee" stroke-width="1.5"/>
+    <circle cx="59" cy="63" r="2.3" fill="#e8d3de" stroke-width="1.5"/>
+
+    <!-- Head facing the viewer: skin tone, eyes, rosy cheeks, small smile,
+         cream hair with centred bun and pink headband. -->
+    <circle cx="48" cy="36" r="6.5" fill="#f2d5b8" stroke-width="2"/>
+    <circle cx="45.5" cy="35.5" r="1.1" fill="#3a2440" stroke="none"/>
+    <circle cx="50.5" cy="35.5" r="1.1" fill="#3a2440" stroke="none"/>
+    <circle cx="43.8" cy="38" r="1.2" fill="#e79ab5" stroke="none"/>
+    <circle cx="52.2" cy="38" r="1.2" fill="#e79ab5" stroke="none"/>
+    <path d="M46.5 39.5 Q48 40.5 49.5 39.5" fill="none" stroke="#3a2440" stroke-width="1.1"/>
+    <path d="M41.5 33 Q42 26 48 26 Q54 26 54.5 33 Q48 30 41.5 33 Z"
+          fill="#f5e6ee" stroke-width="1.6"/>
+    <circle cx="48" cy="26.5" r="3" fill="#f5e6ee" stroke-width="1.6"/>
+    <path d="M43 30.5 Q48 28.5 53 30.5" fill="none" stroke="#c25a8a" stroke-width="2"/>
+  </g>
+</svg>

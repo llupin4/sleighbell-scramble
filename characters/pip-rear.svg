@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 96 96">
+  <!-- Pip the Elf, pure rear view. Same sled, design space (96x96) and
+       runner contact at y=92 as Juniper's rear. -->
+  <g stroke="#3a2440" stroke-linecap="round" stroke-linejoin="round">
+
+    <!-- Broad shadow shapes. -->
+    <g stroke="none" fill="#141028" opacity="0.38">
+      <ellipse cx="48" cy="90" rx="21" ry="5"/>
+      <ellipse cx="48" cy="80" rx="11" ry="4.5"/>
+    </g>
+
+    <!-- Runner ends from behind: brass stubs, tips curling away. -->
+    <path d="M34 90 L34 84 Q34 80 30 79" fill="none" stroke="#3a2440" stroke-width="4.4"/>
+    <path d="M34 90 L34 84 Q34 80 30 79" fill="none" stroke="#c99a3c" stroke-width="2.4"/>
+    <path d="M62 90 L62 84 Q62 80 66 79" fill="none" stroke="#3a2440" stroke-width="4.4"/>
+    <path d="M62 90 L62 84 Q62 80 66 79" fill="none" stroke="#c99a3c" stroke-width="2.4"/>
+
+    <!-- Hull transom from behind. -->
+    <path d="M34 82 Q31 74 36 69 L60 69 Q65 74 62 82 Q48 87 34 82 Z"
+          fill="#8a5a33" stroke-width="2"/>
+    <path d="M36 69 L60 69" fill="none" stroke="#a9744a" stroke-width="2"/>
+
+    <!-- Seat backrest plank behind the rider. -->
+    <path d="M42 60 L54 60 L55 70 L41 70 Z" fill="#4a2d18" stroke-width="1.6"/>
+
+    <!-- Rider back: green tunic, gold belt, slight lean. -->
+    <path d="M39 68 Q37 56 41 48 Q48 44 55 48 Q59 56 57 68 Q48 72 39 68 Z"
+          fill="#3aa655" stroke-width="2"/>
+    <path d="M48 45 Q55 48 57 56 Q58 63 57 68 Q53 70 48 70 Q53 66 53 56 Q53 49 48 45 Z"
+          fill="#2c7f42" stroke="none"/>
+    <path d="M40 64 Q48 67 56 64" fill="none" stroke="#ffd23f" stroke-width="2.4"/>
+
+    <!-- Head from behind: hair; pointed ears below the cap brim. -->
+    <circle cx="48" cy="37" r="6.5" fill="#7a4e2b" stroke-width="2"/>
+    <path d="M41.5 38 L36 37.5 L41.5 35 Z" fill="#f2d5b8" stroke-width="1.2"/>
+    <path d="M54.5 37.5 L60 37 L54.5 35 Z" fill="#f2d5b8" stroke-width="1.2"/>
+
+    <!-- Green cap with the curled tip and gold pom streaming screen-left. -->
+    <path d="M41 35 Q41 25 48 25 Q55 26 55 34 Q48 29 41 35 Z"
+          fill="#3aa655" stroke-width="1.8"/>
+    <path d="M48 27 Q41 21 34 23 Q31 24 30 22" fill="none" stroke="#3a2440" stroke-width="5"/>
+    <path d="M48 27 Q41 21 34 23 Q31 24 30 22" fill="none" stroke="#3aa655" stroke-width="3"/>
+    <circle cx="29.5" cy="21.5" r="2.2" fill="#ffd23f" stroke-width="1.2"/>
+  </g>
+</svg>

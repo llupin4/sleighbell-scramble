@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 96 96">
+  <!-- Santa, pure rear view. Same sled, design space (96x96) and runner
+       contact at y=92 as Juniper's rear. -->
+  <g stroke="#3a2440" stroke-linecap="round" stroke-linejoin="round">
+
+    <!-- Broad shadow shapes. -->
+    <g stroke="none" fill="#141028" opacity="0.38">
+      <ellipse cx="48" cy="90" rx="21" ry="5"/>
+      <ellipse cx="48" cy="80" rx="11" ry="4.5"/>
+    </g>
+
+    <!-- Runner ends from behind: brass stubs, tips curling away. -->
+    <path d="M34 90 L34 84 Q34 80 30 79" fill="none" stroke="#3a2440" stroke-width="4.4"/>
+    <path d="M34 90 L34 84 Q34 80 30 79" fill="none" stroke="#c99a3c" stroke-width="2.4"/>
+    <path d="M62 90 L62 84 Q62 80 66 79" fill="none" stroke="#3a2440" stroke-width="4.4"/>
+    <path d="M62 90 L62 84 Q62 80 66 79" fill="none" stroke="#c99a3c" stroke-width="2.4"/>
+
+    <!-- Hull transom from behind. -->
+    <path d="M34 82 Q31 74 36 69 L60 69 Q65 74 62 82 Q48 87 34 82 Z"
+          fill="#8a5a33" stroke-width="2"/>
+    <path d="M36 69 L60 69" fill="none" stroke="#a9744a" stroke-width="2"/>
+
+    <!-- Seat backrest plank behind the rider. -->
+    <path d="M42 60 L54 60 L55 70 L41 70 Z" fill="#4a2d18" stroke-width="1.6"/>
+
+    <!-- Rider back: red coat, white fur hem. -->
+    <!-- Fat round coat; shoulders meet the head. -->
+    <path d="M38 68 Q35 56 39 48 Q48 39 57 48 Q61 56 58 68 Q48 72 38 68 Z"
+          fill="#d63c3c" stroke-width="2"/>
+    <path d="M48 43 Q56 46 58 54 Q59 62 58 68 Q54 70 48 70 Q54 66 54 56 Q54 48 48 43 Z"
+          fill="#b02e2e" stroke="none"/>
+    <path d="M41 66 Q48 69 55 66" fill="none" stroke="#ffffff" stroke-width="2.6"/>
+
+    <!-- Arms hidden behind the belly: little mitten nubs at the sides. -->
+    <circle cx="38" cy="54" r="2.4" fill="#ffffff" stroke-width="1.5"/>
+    <circle cx="58" cy="54" r="2.4" fill="#ffffff" stroke-width="1.5"/>
+
+    <!-- Head from behind: red hat, white brim band, pom streaming left,
+         beard just showing past the shoulders. -->
+    <!-- Big beard wraps the head: white fluff over the shoulders. -->
+    <circle cx="41.5" cy="39.5" r="2.8" fill="#ffffff" stroke-width="1.5"/>
+    <circle cx="54.5" cy="39.5" r="2.8" fill="#ffffff" stroke-width="1.5"/>
+    <circle cx="48" cy="36" r="6.5" fill="#d63c3c" stroke-width="2"/>
+    <path d="M41 33 Q42 26 48 26 Q54 26 55 33 Q48 30 41 33 Z"
+          fill="#d63c3c" stroke-width="1.8"/>
+    <path d="M41.5 32.5 Q48 29.5 54.5 32.5" fill="none" stroke="#ffffff" stroke-width="2.2"/>
+    <path d="M48 28 Q41 22 34 24 Q31 25 30 23" fill="none" stroke="#3a2440" stroke-width="5"/>
+    <path d="M48 28 Q41 22 34 24 Q31 25 30 23" fill="none" stroke="#d63c3c" stroke-width="3"/>
+    <circle cx="29.5" cy="22.5" r="2.4" fill="#ffffff" stroke-width="1.4"/>
+  </g>
+</svg>

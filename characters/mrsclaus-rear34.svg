@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 96 96">
+  <!-- Mrs. Claus, rear three-quarter. Same sled, design space (96x96) and
+       runner contact at y=92 as Juniper's master. Rounder, softer rider:
+       pink coat with cream fur trim, cream hair in a bun. -->
+  <g stroke="#3a2440" stroke-linecap="round" stroke-linejoin="round">
+
+    <!-- Broad shadow shapes: read at rival scale. -->
+    <g stroke="none" fill="#141028" opacity="0.38">
+      <ellipse cx="40" cy="90" rx="27" ry="5" transform="rotate(-10 40 90)"/>
+      <ellipse cx="35" cy="79" rx="12" ry="5" transform="rotate(-12 35 79)"/>
+    </g>
+
+    <!-- Far (left) runner receding under the sled, tip curled up. -->
+    <path d="M54 82 L32 72 Q27 70 28 64" fill="none" stroke="#3a2440" stroke-width="4"/>
+    <path d="M54 82 L32 72 Q27 70 28 64" fill="none" stroke="#c99a3c" stroke-width="2.2"/>
+
+    <!-- Far side of the hull (3/4 depth): bottom beam + rising nose. -->
+    <path d="M61 73 L37 68 Q29 65 29 55 L28 45 Q28 38 33 37 Q37 37 36 41" fill="none" stroke="#3a2440" stroke-width="7.4"/>
+    <path d="M61 73 L37 68 Q29 65 29 55 L28 45 Q28 38 33 37 Q37 37 36 41" fill="none" stroke="#6f4626" stroke-width="5"/>
+
+    <!-- Near hull: bottom beam and nose rail hooked up ahead. -->
+    <path d="M58 76 L34 71 Q26 68 26 58 L25 48 Q25 41 30 40 Q34 40 33 44" fill="none" stroke="#3a2440" stroke-width="7.6"/>
+    <path d="M58 76 L34 71 Q26 68 26 58 L25 48 Q25 41 30 40 Q34 40 33 44" fill="none" stroke="#8a5a33" stroke-width="5.2"/>
+    <path d="M33 67 Q29 63 28 55 L28 48 Q28 44 31 43" fill="none" stroke="#a9744a" stroke-width="1.6"/>
+    <!-- Seat: compact block under the hips with a low backrest behind. -->
+    <path d="M46 68 L54 71 L53 78 L45 75 Z" fill="#8a5a33" stroke-width="2"/>
+    <path d="M49 63 L55 66 L54 72 L48 69 Z" fill="#4a2d18" stroke-width="1.4"/>
+
+    <!-- Near (right) runner on the same ground plane, tip curled up. -->
+    <path d="M58 89 L34 78 Q29 76 30 70" fill="none" stroke="#3a2440" stroke-width="4.8"/>
+    <path d="M58 89 L34 78 Q29 76 30 70" fill="none" stroke="#d9ab4a" stroke-width="2.6"/>
+    <path d="M52 74 L52 84 M38 70 L38 80" stroke-width="2.2"/>
+
+    <!-- Mrs. Claus: rounder coat, seated a touch more upright than the
+         reindeer but still braced for the bend. -->
+    <!-- Broad shoulders rising to meet the head; cream fur hem only, so the
+         cream head sits on pink instead of across a cream band. -->
+    <path d="M42 68 Q36 60 38 50 Q39 41 48 41 Q57 41 58 50 Q60 60 54 68 Q48 71 42 68 Z"
+          fill="#c25a8a" stroke-width="2"/>
+    <path d="M49 69 Q55 64 57 55 Q58 46 50 41 Q56 47 55 56 Q54 64 48 69 Z"
+          fill="#a34872" stroke="none"/>
+    <path d="M44 66 Q48 68 52 66" fill="none" stroke="#f5e6ee" stroke-width="2.6"/>
+    <!-- From behind the arms are hidden: little mitten nubs at the sides. -->
+    <circle cx="37" cy="54" r="2.3" fill="#f5e6ee" stroke-width="1.5"/>
+    <circle cx="58" cy="54" r="2.3" fill="#e8d3de" stroke-width="1.5"/>
+
+    <!-- Head from behind: cream hair, bun on the crown, pink headband. -->
+    <circle cx="43" cy="35" r="6.5" fill="#f5e6ee" stroke-width="2"/>
+    <circle cx="43" cy="27.5" r="3.2" fill="#f5e6ee" stroke-width="1.6"/>
+    <path d="M38 30.5 Q43 28.5 48 30.5" fill="none" stroke="#c25a8a" stroke-width="2"/>
+  </g>
+</svg>

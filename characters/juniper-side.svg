@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 96 96">
+  <!-- Juniper the Reindeer, side view facing left (travels screen-left).
+       Same design space (96x96), runner contact at y=92, same palette,
+       head size and antler geometry as rear34. -->
+  <g stroke="#3a2440" stroke-linecap="round" stroke-linejoin="round">
+
+    <!-- Broad shadow shapes. -->
+    <g stroke="none" fill="#141028" opacity="0.38">
+      <ellipse cx="44" cy="90" rx="25" ry="4.5" transform="rotate(-6 44 90)"/>
+      <ellipse cx="40" cy="80" rx="11" ry="4.5" transform="rotate(-8 40 80)"/>
+    </g>
+
+    <!-- Far runner, darker brass, peeking under the hull. -->
+    <path d="M60 84 L36 74 Q31 72 32 66" fill="none" stroke="#3a2440" stroke-width="3.8"/>
+    <path d="M60 84 L36 74 Q31 72 32 66" fill="none" stroke="#c99a3c" stroke-width="2"/>
+
+    <!-- Hull profile: bottom beam and a low nose curl; in pure side view a
+         tall hook read as a coil, so the rise stops at chest height. -->
+    <path d="M58 76 L36 72 Q28 69 28 61 L27 53 Q27 47 31 46 Q35 46 34 50" fill="none" stroke="#3a2440" stroke-width="7.6"/>
+    <path d="M58 76 L36 72 Q28 69 28 61 L27 53 Q27 47 31 46 Q35 46 34 50" fill="none" stroke="#8a5a33" stroke-width="5.2"/>
+    <path d="M33 68 Q29 64 29 57 L29 52 Q29 49 32 48" fill="none" stroke="#a9744a" stroke-width="1.6"/>
+
+    <!-- Seat backrest behind the hips. -->
+    <path d="M52 62 L58 65 L57 72 L51 69 Z" fill="#4a2d18" stroke-width="1.4"/>
+
+    <!-- Near runner on the same ground plane, tip curled up. -->
+    <path d="M58 89 L34 78 Q29 76 30 70" fill="none" stroke="#3a2440" stroke-width="4.8"/>
+    <path d="M58 89 L34 78 Q29 76 30 70" fill="none" stroke="#d9ab4a" stroke-width="2.6"/>
+    <path d="M52 74 L52 84 M40 71 L40 80" stroke-width="2.2"/>
+
+    <!-- Rider in profile, hips low, shoulders leaning into the bend. -->
+    <path d="M46 66 Q40 58 40 48 Q41 40 47 41 Q52 44 51 55 Q50 63 48 67 Q47 69 46 66 Z"
+          fill="#8a5a33" stroke-width="2"/>
+    <path d="M48 67 Q50 63 51 55 Q52 44 47 41 Q50 46 49 56 Q49 64 46 68 Z"
+          fill="#6f4626" stroke="none"/>
+
+    <!-- Arm and mitten resting on the nose curl. -->
+    <path d="M43 51 Q37 51 33 52" fill="none" stroke="#3a2440" stroke-width="4"/>
+    <path d="M43 51 Q37 51 33 52" fill="none" stroke="#9a6a3d" stroke-width="2"/>
+    <circle cx="32" cy="52.5" r="2.8" fill="#6f4626" stroke-width="1.5"/>
+
+    <!-- Short teal scarf, tail streaming back. -->
+    <path d="M42 45 Q47 48 51 46" fill="none" stroke="#2fb5a8" stroke-width="3.4"/>
+    <path d="M50 46 Q56 50 57 56 Q57 60 54 61" fill="none" stroke="#2fb5a8" stroke-width="2.8"/>
+
+    <!-- Head in profile: long tapered muzzle, ear, forked antlers. -->
+    <circle cx="44" cy="35" r="7" fill="#8a5a33" stroke-width="2"/>
+    <!-- Short tapered muzzle: in profile a long snipe read as huge, so it
+         stops just past the head rim like the 3/4 view. -->
+    <path d="M40 31 Q33 27 29 26.5 Q26 26.5 25.5 28 Q26 29.5 30 30 Q35 31 40 36 Z"
+          fill="#9a6a3d" stroke-width="1.6"/>
+    <circle cx="27" cy="27.8" r="1.3" fill="#3a2440" stroke="none"/>
+    <path d="M38 36 Q32 34 30 37 Q33 39 38 38 Z" fill="#8a5a33" stroke-width="1.3"/>
+    <!-- Side goggle: lens over the eye, strap wrapping the back of the head. -->
+    <path d="M42.5 33.5 Q47 32.5 50 34.5" fill="none" stroke="#2a2033" stroke-width="1.8"/>
+    <circle cx="40" cy="34" r="2.6" fill="rgba(65,214,255,0.85)" stroke-width="1.2"/>
+    <g fill="none" stroke="#3a2440" stroke-width="3.2">
+      <path d="M41 29 Q36 22 34 13 M37 21 Q33 19 29 20 M35 17 Q32 13 28 12"/>
+      <path d="M46 29 Q50 21 52 12 M49 20 Q53 18 56 19 M51 16 Q54 12 58 11"/>
+    </g>
+    <g fill="none" stroke="#e8d5b5" stroke-width="1.7">
+      <path d="M41 29 Q36 22 34 13 M37 21 Q33 19 29 20 M35 17 Q32 13 28 12"/>
+      <path d="M46 29 Q50 21 52 12 M49 20 Q53 18 56 19 M51 16 Q54 12 58 11"/>
+    </g>
+  </g>
+</svg>

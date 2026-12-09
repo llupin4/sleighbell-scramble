@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 96 96">
+  <!-- Snowperson, rear three-quarter. Same sled, design space (96x96) and
+       runner contact at y=92 as Juniper's master. Snow body in two soft
+       balls, blue scarf trailing screen-left, twig arms. -->
+  <g stroke="#3a2440" stroke-linecap="round" stroke-linejoin="round">
+
+    <!-- Broad shadow shapes. -->
+    <g stroke="none" fill="#141028" opacity="0.38">
+      <ellipse cx="40" cy="90" rx="27" ry="5" transform="rotate(-10 40 90)"/>
+      <ellipse cx="35" cy="79" rx="12" ry="5" transform="rotate(-12 35 79)"/>
+    </g>
+
+    <!-- Far (left) runner receding under the sled, tip curled up. -->
+    <path d="M54 82 L32 72 Q27 70 28 64" fill="none" stroke="#3a2440" stroke-width="4"/>
+    <path d="M54 82 L32 72 Q27 70 28 64" fill="none" stroke="#c99a3c" stroke-width="2.2"/>
+
+    <!-- Far side of the hull (3/4 depth). -->
+    <path d="M61 73 L37 68 Q29 65 29 55 L28 45 Q28 38 33 37 Q37 37 36 41" fill="none" stroke="#3a2440" stroke-width="7.4"/>
+    <path d="M61 73 L37 68 Q29 65 29 55 L28 45 Q28 38 33 37 Q37 37 36 41" fill="none" stroke="#6f4626" stroke-width="5"/>
+
+    <!-- Near hull: bottom beam and nose rail hooked up ahead. -->
+    <path d="M58 76 L34 71 Q26 68 26 58 L25 48 Q25 41 30 40 Q34 40 33 44" fill="none" stroke="#3a2440" stroke-width="7.6"/>
+    <path d="M58 76 L34 71 Q26 68 26 58 L25 48 Q25 41 30 40 Q34 40 33 44" fill="none" stroke="#8a5a33" stroke-width="5.2"/>
+    <path d="M33 67 Q29 63 28 55 L28 48 Q28 44 31 43" fill="none" stroke="#a9744a" stroke-width="1.6"/>
+    <path d="M46 68 L54 71 L53 78 L45 75 Z" fill="#8a5a33" stroke-width="2"/>
+    <path d="M49 63 L55 66 L54 72 L48 69 Z" fill="#4a2d18" stroke-width="1.4"/>
+
+    <!-- Near (right) runner on the same ground plane, tip curled up. -->
+    <path d="M58 89 L34 78 Q29 76 30 70" fill="none" stroke="#3a2440" stroke-width="4.8"/>
+    <path d="M58 89 L34 78 Q29 76 30 70" fill="none" stroke="#d9ab4a" stroke-width="2.6"/>
+    <path d="M52 74 L52 84 M38 70 L38 80" stroke-width="2.2"/>
+
+    <!-- Snow body: lower ball seated on the sled. -->
+    <path d="M40 68 Q37 58 41 51 Q48 47 55 51 Q59 58 56 68 Q48 72 40 68 Z"
+          fill="#eef3fb" stroke-width="2"/>
+    <path d="M48 70 Q54 66 55 57 Q56 50 52 48 Q57 52 57 59 Q57 66 52 70 Z"
+          fill="#c9d6ea" stroke="none"/>
+    <!-- Blue scarf around the neck, tail trailing screen-left. -->
+    <path d="M42 48 Q48 51 54 48" fill="none" stroke="#4a7fd6" stroke-width="3.4"/>
+    <path d="M44 49 Q38 53 36 58" fill="none" stroke="#3a67b0" stroke-width="3"/>
+
+    <!-- Twig arms: near arm forward over the nose rail, far arm shorter. -->
+    <path d="M42 52 Q35 51 30 53 M33 52 L30 49" fill="none" stroke="#3a2440" stroke-width="3.6"/>
+    <path d="M42 52 Q35 51 30 53 M33 52 L30 49" fill="none" stroke="#7a4e2b" stroke-width="1.8"/>
+    <path d="M54 53 Q57 56 57 60" fill="none" stroke="#3a2440" stroke-width="3.2"/>
+    <path d="M54 53 Q57 56 57 60" fill="none" stroke="#8a5a33" stroke-width="1.6"/>
+
+    <!-- Head ball from behind; the carrot tip just peeks past the left rim. -->
+    <circle cx="47" cy="40" r="6" fill="#eef3fb" stroke-width="2"/>
+    <!-- Carrot tip: long enough to read as a nose even from behind. -->
+    <path d="M42 39.5 L33.5 42 L42 44 Z" fill="#e8842c" stroke-width="1.4"/>
+  </g>
+</svg>
